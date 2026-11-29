@@ -221,6 +221,62 @@ html.a11y-contrast nav.bottom a.on{color:var(--brand);text-decoration:underline;
 html.a11y-invert img,html.a11y-invert video,html.a11y-invert canvas{filter:invert(1) hue-rotate(180deg)}
 /* highlight links */
 html.a11y-links a,html.a11y-links [role="link"]{text-decoration:underline!important;text-underline-offset:3px;text-decoration-thickness:2px;outline:2px solid #ffbf00;outline-offset:1px;background-color:#fff3bf!important;color:#00309e!important}
+/* ---------- Accessibility menu: extras (open animation, simple view, dark, readable font, spacing) ---------- */
+#app{padding-bottom:150px} /* room under the last card so the floating button never covers it */
+.a11y-fab{transition:transform .25s ease}
+.a11y-fab[aria-expanded="true"]{transform:rotate(-14deg)}
+.a11y-panel:not([hidden]){transform-origin:bottom left;animation:a11yin .28s cubic-bezier(.2,.9,.3,1.15)}
+@keyframes a11yin{from{opacity:0;transform:translateY(12px) scale(.94)}to{opacity:1;transform:none}}
+.a11y-panel .a11y-simple{background:#e8edff;padding:10px}
+.a11y-panel .a11y-txt{font-style:normal;flex:1;min-width:0}
+.a11y-panel .a11y-txt small{display:block;font-size:12px;font-weight:400;opacity:.8}
+.a11y-panel .a11y-sep{border:0;border-top:1px solid #e3e7ef;margin:8px 0}
+.a11y-panel .a11y-opt:disabled[aria-pressed="true"]{opacity:.7}
+/* highlight buttons too (links are handled above) */
+html.a11y-links :is(#app,#modal) :is(button,summary,select,.chip,[data-act]){outline:2px solid #ffbf00;outline-offset:2px}
+html.a11y-links :is(#app,#modal) :is(button,summary,select,input,textarea,[data-act]):focus-visible{outline:4px solid #ffbf00;outline-offset:3px}
+/* readable font */
+html.a11y-font body{font-family:Arial,"Segoe UI",Tahoma,"Noto Sans Hebrew",sans-serif}
+/* wider line, letter and word spacing */
+html.a11y-spacing :is(#app,#modal,#toasts){line-height:1.9;letter-spacing:.05em;word-spacing:.15em}
+/* dark mode */
+html.a11y-dark{color-scheme:dark;--bg:#0f1420;--card:#182031;--ink:#e8ecf4;--muted:#a3adc2;--line:#2c3549;--brand:#5b7cfa;--brand-ink:#fff;--brand-soft:#1f2b4f;--ok:#40c057;--ok-soft:#14321e;--warn:#ff922b;--warn-soft:#3a2410;--danger:#ff6b6b;--danger-soft:#3d1717;--ai:#9775fa;--ai-soft:#271d47;--shadow:0 1px 2px rgba(0,0,0,.4),0 2px 8px rgba(0,0,0,.3)}
+html.a11y-dark body{background:#080b12}
+html.a11y-dark header.top{background:#1a2440}
+html.a11y-dark :is(input[type=text],input[type=number],input[type=date],input[type=email],input[type=password],select.in,textarea){background:var(--bg)}
+html.a11y-dark :is(.seg button.on,.proposal,.chip,nav.bottom,.sheet,.role-card){background:var(--card)}
+html.a11y-dark .check:not(.on),html.a11y-dark .msg:not(.me):not(.ai){background:var(--card)}
+html.a11y-dark .pill.gray{background:#2a3245}
+html.a11y-dark .switch input:not(:checked)+span{background:#3a4458}
+html.a11y-dark .note{color:#ffc69a}
+html.a11y-dark .note.info{color:#b7c6ff}
+html.a11y-dark .msg.ai{color:#e5dbff;border-color:#3f2f7a}
+html.a11y-dark .toast{border:1px solid var(--line)}
+html.a11y-dark .a11y-panel{background:#182031;color:#e8ecf4}
+html.a11y-dark .a11y-panel .a11y-opt{background:#0f1420}
+html.a11y-dark .a11y-panel .a11y-opt[aria-pressed="true"]{background:#1c3faa}
+html.a11y-dark .a11y-panel .a11y-simple:not([aria-pressed="true"]){background:#1f2b4f}
+html.a11y-dark .a11y-panel .a11y-size{color:#a3adc2}
+html.a11y-dark .a11y-panel .a11y-reset{background:#182031;color:#ff8a8a;border-color:#ff8a8a}
+html.a11y-dark .a11y-panel .a11y-sep{border-color:#2c3549}
+/* dark + high contrast: white on black, yellow accents */
+html.a11y-dark.a11y-contrast{--bg:#000;--card:#000;--ink:#fff;--muted:#fff;--line:#fff;--brand:#ffd43b;--brand-ink:#000;--brand-soft:#000;--ok:#69f08a;--ok-soft:#000;--warn:#ffb36b;--warn-soft:#000;--danger:#ff8a8a;--danger-soft:#000;--ai:#d0bfff;--ai-soft:#000}
+html.a11y-dark.a11y-contrast body,html.a11y-dark.a11y-contrast .a11y-panel,html.a11y-dark.a11y-contrast .a11y-panel .a11y-opt:not([aria-pressed="true"]){background:#000}
+html.a11y-dark.a11y-contrast header.top{background:#000;border-bottom:2px solid #fff;--brand-ink:#fff}
+html.a11y-dark.a11y-contrast :is(.card,.msg,.chip,.role-card,.note,.a11y-panel){border-color:#fff}
+html.a11y-dark.a11y-contrast nav.bottom{border-top-color:#fff}
+html.a11y-dark.a11y-contrast nav.bottom a{color:#fff}
+html.a11y-dark.a11y-contrast nav.bottom a.on{color:var(--brand)}
+html.a11y-dark.a11y-contrast :is(.btn.ok,.msg.me,.hero .logo,.check.on){color:#000}
+html.a11y-dark.a11y-contrast :is(.note,.note.info,.msg.ai){color:#fff}
+/* simple view: big text and clear buttons (set in JS) plus less visual noise */
+html.a11y-simple body{background:var(--bg)}
+html.a11y-simple #app{box-shadow:none}
+html.a11y-simple :is(.card,.msg,.role-card,.seg button.on){box-shadow:none;border:1.5px solid var(--line)}
+html.a11y-simple :is(.demo-badge,#fx,.deal-banner){display:none}
+html.a11y-simple :is(#app,#modal) .btn{min-height:48px}
+html.a11y-simple :is(#app,#modal) .btn.sm{padding:10px 14px}
+html.a11y-simple :is(#app,#modal,#toasts) *{animation:none!important;transition:none!important}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -230,22 +286,26 @@ html.a11y-links a,html.a11y-links [role="link"]{text-decoration:underline!import
 <div id="modal"></div>
 <canvas id="fx" aria-hidden="true" hidden></canvas>
 <button class="a11y-fab" id="a11yFab" type="button" aria-label="תפריט נגישות" aria-haspopup="true" aria-expanded="false" aria-controls="a11yPanel" title="נגישות">
-  <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-    <circle cx="12.5" cy="3.2" r="2.1"/>
-    <path d="M11.2 6.6a1.3 1.3 0 0 1 2.5-.4l.8 4.2h3.6a1.1 1.1 0 0 1 0 2.2h-4.5a1.2 1.2 0 0 1-1.2-.95l-.25-1.3H9.6a1 1 0 0 1 0-2h2.1z"/>
-    <path d="M9 9.9l.5 2.1A4.6 4.6 0 1 0 14.9 17l1.9.6A6.6 6.6 0 1 1 9 9.9z"/>
-    <path d="M14.3 13.2h3.3a1.1 1.1 0 0 1 1.05.77l1.3 4.1 1-.33a1 1 0 0 1 .64 1.9l-1.95.65a1.1 1.1 0 0 1-1.4-.72l-1.35-4.17h-2.6z"/>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <circle cx="12" cy="12" r="10"/>
+    <circle cx="12" cy="6.6" r="1.7" fill="currentColor" stroke="none"/>
+    <path d="M6.5 9.4l5.5 1.1 5.5-1.1M12 10.5v3.8M12 14.3l-2.6 4.6M12 14.3l2.6 4.6"/>
   </svg>
 </button>
 <div class="a11y-panel" id="a11yPanel" role="dialog" aria-label="הגדרות נגישות" hidden>
   <h2>נגישות <button class="a11y-x" type="button" data-a11y="close" aria-label="סגירת תפריט הנגישות">×</button></h2>
+  <button class="a11y-opt a11y-simple" type="button" data-a11y="simple" aria-pressed="false"><span aria-hidden="true">✦</span><i class="a11y-txt"><b>תצוגה פשוטה</b><small>טקסט גדול, כפתורים ברורים ופחות עומס – בלחיצה אחת</small></i></button>
+  <hr class="a11y-sep">
   <p class="a11y-size" id="a11ySize" aria-live="polite">גודל טקסט: 100%</p>
   <button class="a11y-opt" type="button" data-a11y="bigger"><span aria-hidden="true">A+</span>הגדלת טקסט</button>
   <button class="a11y-opt" type="button" data-a11y="smaller"><span aria-hidden="true">A−</span>הקטנת טקסט</button>
   <button class="a11y-opt" type="button" data-a11y="contrast" aria-pressed="false"><span aria-hidden="true">◐</span>ניגודיות צבעים גבוהה</button>
   <button class="a11y-opt" type="button" data-a11y="invert" aria-pressed="false"><span aria-hidden="true">⇄</span>היפוך צבעים</button>
   <button class="a11y-opt" type="button" data-a11y="gray" aria-pressed="false"><span aria-hidden="true">▒</span>גווני אפור</button>
-  <button class="a11y-opt" type="button" data-a11y="links" aria-pressed="false"><span aria-hidden="true">🔗</span>הדגשת קישורים</button>
+  <button class="a11y-opt" type="button" data-a11y="links" aria-pressed="false"><span aria-hidden="true">🔗</span>הדגשת קישורים וכפתורים</button>
+  <button class="a11y-opt" type="button" data-a11y="dark" aria-pressed="false"><span aria-hidden="true">☾</span>מצב כהה</button>
+  <button class="a11y-opt" type="button" data-a11y="font" aria-pressed="false"><span aria-hidden="true">Aa</span>גופן קריא</button>
+  <button class="a11y-opt" type="button" data-a11y="spacing" aria-pressed="false"><span aria-hidden="true">↕</span>ריווח שורות ואותיות</button>
   <button class="a11y-opt a11y-reset" type="button" data-a11y="reset">איפוס הגדרות הנגישות</button>
 </div>
 
@@ -1582,24 +1642,30 @@ render();
 /* ---------- Accessibility menu: works on every screen, remembered per browser ---------- */
 (function () {
   const KEY_A11Y = 'roommates-a11y', STEPS = [0.85, 1, 1.15, 1.3, 1.5];
-  const DEFAULTS = { size: 1, contrast: false, invert: false, gray: false, links: false };
+  const DEFAULTS = { size: 1, contrast: false, invert: false, gray: false, links: false, dark: false, font: false, spacing: false, simple: false };
+  // Simple view layers big text + highlighted controls on top of the user's own choices; turning it off restores them.
+  const SIMPLE_SIZE = 1.3;
+  const eff = () => ({ size: a.simple ? Math.max(a.size, SIMPLE_SIZE) : a.size, links: a.links || a.simple });
   let a = { ...DEFAULTS };
   try { a = { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY_A11Y) || '{}') }; } catch (e) { /* storage blocked */ }
   if (!STEPS.includes(a.size)) a.size = 1;
   const root = document.documentElement, fab = document.getElementById('a11yFab'), panel = document.getElementById('a11yPanel');
 
   function apply() {
-    root.style.setProperty('--fs', a.size);
+    const e = eff();
+    root.style.setProperty('--fs', e.size);
     root.classList.toggle('a11y-contrast', a.contrast);
     root.classList.toggle('a11y-invert', a.invert);
-    root.classList.toggle('a11y-links', a.links);
+    root.classList.toggle('a11y-links', e.links);
+    ['dark', 'font', 'spacing', 'simple'].forEach(k => root.classList.toggle('a11y-' + k, a[k]));
     const f = [a.invert && 'invert(1) hue-rotate(180deg)', a.gray && 'grayscale(1)'].filter(Boolean).join(' ');
     root.style.filter = f || '';
-    panel.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', String(!!a[b.dataset.a11y])));
-    const i = STEPS.indexOf(a.size);
+    panel.querySelectorAll('[aria-pressed]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.a11y === 'links' ? e.links : !!a[b.dataset.a11y])));
+    panel.querySelector('[data-a11y="links"]').disabled = a.simple; // on as part of simple view
+    const i = STEPS.indexOf(e.size);
     panel.querySelector('[data-a11y="bigger"]').disabled = i === STEPS.length - 1;
-    panel.querySelector('[data-a11y="smaller"]').disabled = i === 0;
-    document.getElementById('a11ySize').textContent = `גודל טקסט: ${Math.round(a.size * 100)}%`;
+    panel.querySelector('[data-a11y="smaller"]').disabled = i <= (a.simple ? STEPS.indexOf(SIMPLE_SIZE) : 0);
+    document.getElementById('a11ySize').textContent = `גודל טקסט: ${Math.round(e.size * 100)}%`;
     try { localStorage.setItem(KEY_A11Y, JSON.stringify(a)); } catch (e) { /* storage blocked: still works for this visit */ }
   }
   function setOpen(open) {
@@ -1609,7 +1675,7 @@ render();
   fab.addEventListener('click', () => setOpen(panel.hidden));
   panel.addEventListener('click', e => {
     const b = e.target.closest('[data-a11y]'); if (!b) return;
-    const k = b.dataset.a11y, i = STEPS.indexOf(a.size);
+    const k = b.dataset.a11y, i = STEPS.indexOf(eff().size);
     if (k === 'close') { setOpen(false); fab.focus(); return; }
     if (k === 'bigger') a.size = STEPS[Math.min(i + 1, STEPS.length - 1)];
     else if (k === 'smaller') a.size = STEPS[Math.max(i - 1, 0)];
