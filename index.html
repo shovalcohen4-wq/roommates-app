@@ -217,6 +217,11 @@ html.a11y-contrast .card,html.a11y-contrast .msg,html.a11y-contrast .chip,html.a
 html.a11y-contrast nav.bottom{border-top:2px solid #000}
 html.a11y-contrast nav.bottom a{color:#000}
 html.a11y-contrast nav.bottom a.on{color:var(--brand);text-decoration:underline;text-underline-offset:3px}
+/* form fields, tags and secondary buttons get a visible edge too; --ink keeps it right in dark + contrast */
+html.a11y-contrast :is(input[type=text],input[type=number],input[type=date],input[type=email],input[type=password],select.in,textarea,.stat div,.transfer){border:2px solid var(--ink)}
+html.a11y-contrast :is(.pill,.btn.ghost,.btn.line,.btn.danger){border:1.5px solid currentColor}
+/* a dot on the menu button shows that some accessibility setting is on */
+.a11y-fab .a11y-dot{position:absolute;top:-3px;right:-3px;width:15px;height:15px;border-radius:50%;background:#ffbf00;border:2px solid #fff;pointer-events:none}
 /* invert + grayscale are applied as one filter on <html>; photos are flipped back so they look natural */
 html.a11y-invert img,html.a11y-invert video,html.a11y-invert canvas{filter:invert(1) hue-rotate(180deg)}
 /* highlight links */
@@ -1666,6 +1671,12 @@ render();
     panel.querySelector('[data-a11y="bigger"]').disabled = i === STEPS.length - 1;
     panel.querySelector('[data-a11y="smaller"]').disabled = i <= (a.simple ? STEPS.indexOf(SIMPLE_SIZE) : 0);
     document.getElementById('a11ySize').textContent = `גודל טקסט: ${Math.round(e.size * 100)}%`;
+    // show at a glance (and to screen readers) that something is switched on
+    const active = Object.keys(DEFAULTS).some(k => a[k] !== DEFAULTS[k]);
+    let dot = fab.querySelector('.a11y-dot');
+    if (active && !dot) { dot = document.createElement('span'); dot.className = 'a11y-dot'; dot.setAttribute('aria-hidden', 'true'); fab.appendChild(dot); }
+    if (!active && dot) dot.remove();
+    fab.setAttribute('aria-label', active ? 'תפריט נגישות (יש הגדרות פעילות)' : 'תפריט נגישות');
     try { localStorage.setItem(KEY_A11Y, JSON.stringify(a)); } catch (e) { /* storage blocked: still works for this visit */ }
   }
   function setOpen(open) {
