@@ -1,0 +1,43 @@
+# CLAUDE.md
+
+Roommates apartment-management app (final-year project). Hebrew RTL UI. Two roles: tenant and landlord. Apartment search (`/search`, table `listings`) is a feature inside both accounts, not a role.
+
+The clickable prototype (`index.html` in the root, demo data, Neon Auth login) is separate from the app and is the reference for features not ported yet: accessibility menu, apartment meter, virtual tour, closing a deal, match score.
+
+## Commands
+Two folders, each with its own `package.json`:
+- `frontend/`: `npm run dev` (Vite :5173, needs `VITE_API_URL`), `npm test` (unit), `npm run build` (`tsc --noEmit` + Vite)
+- `backend/`: `npm run dev` (Express :3000), `npm run build` (tsc), `npm test` (Vitest + supertest against the Neon `e2e` branch; needs that branch's env), `npm run migrate` / `migrate:dev`
+- Backend env: `DATABASE_URL` (role `app_rw`, pooled), `DATABASE_URL_UNPOOLED`, `MIGRATION_DATABASE_URL` (owner), `JWT_SECRET`, `FRONTEND_ORIGIN`, optional `ANTHROPIC_API_KEY`. This machine's network blocks port 5432 → set `PG_OVER_WEBSOCKET=1` locally (Neon WebSocket driver). Never commit env files.
+- Infra: Neon project `roomates` (`weathered-term-34140764`) with branches `production`, `dev`, `e2e`. Railway project with environments `production` (← `main`) and `dev` (← `dev`), services `frontend` and `backend` (root dirs `/frontend`, `/backend`, build/start/health settings and the backend pre-deploy `npm run migrate` are set on the services themselves (Railway API `serviceInstanceUpdate`), not in files).
+
+## Feature workflow (must follow, in this order)
+Branches: `main` = stable, `dev` = development. Remote: GitHub `shovalcohen4-wq/roommates-app`.
+1. **New branch:** every new feature starts on its own branch off `dev` (`feature/<short-name>`). Never build a feature directly on `dev` or `main`.
+2. **Tests + E2E regression:** after the feature is built, run `npm test` and `npm run build`, then end-to-end regression tests of the main flows (sign-up/role, apartment create/join, expenses + settlement, tasks, issues, chat, landlord screens), not only the new feature. Add tests for the new feature. All must pass.
+3. **Security review:** run the built-in `/security-review` skill on the branch and fix what it finds (pay special attention to RLS and the landlord/tenant data isolation).
+4. **Pull request:** only after steps 1–3 pass, push the branch and open a GitHub PR into `dev`. The PR description lists the test results and the security-review outcome. `dev` → `main` is a separate PR when releasing.
+
+## Architecture
+- Frontend (`frontend/src`): React 18 + TS + Vite + Tailwind. No state library — two contexts:
+  - `src/auth/AuthProvider.tsx` — session + `profiles` row (`useAuth`)
+  - `src/apartment/ApartmentProvider.tsx` — current apartment, members, landlord, `nameOf()` (`useApartment`)
+- Routing in `src/App.tsx`: same paths for both roles; components switch on `profile.role`. Landlord-only: `/rent`. Tenant-only: `/expenses`, `/tasks`.
+- Backend (`backend/src`, Express 5): business logic still lives in SQL (`backend/migrations/`): triggers + `security definer` functions. The frontend client `frontend/src/lib/api.ts` (`db.from(...).select().eq()`, `db.rpc()`) posts to a generic `/api/db/query` endpoint (`backend/src/data.ts`) limited to known tables, plus RPCs `create_apartment`, `join_apartment`, `close_period`.
+- **How RLS works without Supabase:** `withUser()` in `backend/src/db.ts` runs every request in a transaction with `set local role authenticated` and `app.user_id`; `auth.uid()` (migration 000) reads that setting, so all policies apply. The login role `app_rw` is not a table owner. Never query user data through `sys()`/`pool` directly.
+- Auth: own `auth.users` table, bcrypt + JWT (`backend/src/auth.ts`); a trigger creates `profiles`.
+- Live updates: triggers `pg_notify('changes', {t, a, c})` → `backend/src/live.ts` SSE (`/api/live`), which sends internal tables only to members → `frontend/src/lib/live.ts` `subscribe(table, apartmentId, reload)`.
+- Scheduled jobs (monthly close, task reminders): `node-cron` in `backend/src/index.ts` (Asia/Jerusalem).
+- AI agent: `backend/src/agent.ts` (`/api/agent`). Returns an expense *proposal*; the client shows `ExpenseForm` in confirm mode and only then inserts. Without `ANTHROPIC_API_KEY` it returns 503 and `frontend/src/lib/expenseIntent.ts` is the local fallback.
+
+## Rules that must hold
+- **Data isolation (spec §2):** landlord must never read `expenses`, `billing_periods`, `settlements`, `tasks`, or `messages` with `channel='internal'`. Internal tables use `is_member()`; shared tables use `can_view_apartment()`. Any new table needs RLS (in a new migration) and must be added to `TABLES` in `backend/src/data.ts` only if the client may query it.
+- Files: table `files` (bytea, ≤5MB, images/PDF), path `{apartment_id}/{kind}/{uuid}.ext`; `kind=expenses` is tenants-only (RLS). Use `uploadFile` / `openFile` from `frontend/src/lib/api.ts`.
+- Settlement algorithm exists twice and must stay in sync: `src/lib/settlement.ts` (snapshot, tested) and `close_period()` in SQL (actual close). Amounts in agorot in TS.
+- Expenses always attach to the open period via trigger; closed periods are immutable.
+- Notifications go through SQL `notify()`, which respects `profiles.notification_prefs`.
+
+## Conventions
+- All UI text in Hebrew; layout is RTL (`dir="rtl"` on `<html>`). Use Tailwind component classes from `src/index.css` (`card`, `btn-primary`, `btn-ghost`, `input`, `label`, `chip`, `h1`, `h2`).
+- Modals via `src/components/Modal.tsx`. Formatting helpers in `src/lib/format.ts` (`ils`, `date`, `monthKey`, `ISSUE_STATUS`).
+- Schema changes: add a new numbered file under `backend/migrations/` (applied in order by `migrate.ts`, tracked in `schema_migrations`); don't edit applied ones.
