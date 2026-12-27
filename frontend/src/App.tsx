@@ -19,6 +19,7 @@ import Issues from './shared/Issues';
 import Chat from './shared/Chat';
 import More from './shared/More';
 import Notifications from './shared/Notifications';
+import { ForgotPassword, ResetPassword } from './auth/PasswordReset';
 import Search from './shared/Search';
 import SeekerMore from './shared/SeekerMore';
 import Stats from './shared/Stats';
@@ -28,12 +29,15 @@ export default function App() {
 
   if (!isConfigured) return <SetupNeeded />;
   if (location.pathname === '/stats') return <Stats />;
+  // הקישור מהמייל נפתח גם במכשיר שכבר מחובר
+  if (location.pathname === '/reset') return <ResetPassword />;
   if (loading) return <Spinner />;
 
   if (!session)
     return (
       <Routes>
         <Route path="/signup" element={<Signup />} />
+        <Route path="/forgot" element={<ForgotPassword />} />
         <Route path="*" element={<Login />} />
       </Routes>
     );

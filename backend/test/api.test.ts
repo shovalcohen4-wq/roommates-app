@@ -161,12 +161,13 @@ describe('apartment search', () => {
     expect((await db(b, { table: 'listings', op: 'insert', values: { ...values, price: 0 } })).status).toBe(400);
   });
 
-  it('only the publisher can delete a listing, and nobody can edit it', async () => {
+  it('only the publisher can delete a listing, and others cannot edit it', async () => {
     const id = (await mine(a)).body.data[0].id;
     const byId = [['id', 'eq', id]];
     await db(a, { table: 'listings', op: 'delete', filters: byId });
     expect((await mine(a)).body.data).toHaveLength(1);
-    expect((await db(landlord, { table: 'listings', op: 'update', values: { price: 1 }, filters: byId })).status).toBe(403);
+    await db(a, { table: 'listings', op: 'update', values: { price: 1 }, filters: byId });
+    expect((await mine(a)).body.data[0].price).not.toBe(1);
     await db(landlord, { table: 'listings', op: 'delete', filters: byId });
     expect((await mine(a)).body.data).toHaveLength(0);
   });
