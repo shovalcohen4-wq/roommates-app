@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { db } from '../lib/api';
+import { subscribe } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
 import type { Apartment, Profile } from '../lib/types';
 
@@ -27,6 +28,7 @@ export function ApartmentProvider({ children }: { children: ReactNode }) {
   const [apartments, setApartments] = useState<Apartment[]>([]);
   const [currentId, setCurrentId] = useState<string | null>(readKey());
   const [members, setMembers] = useState<Profile[]>([]);
+  const [former, setFormer] = useState<Map<string, string>>(new Map());
   const [landlord, setLandlord] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -47,6 +49,10 @@ export function ApartmentProvider({ children }: { children: ReactNode }) {
     [apartments, currentId],
   );
 
+  // שותף שנכנס או עזב משנה את החלוקה אצל כולם
+  const currentApartment = apartment?.id;
+  useEffect(() => (currentApartment ? subscribe('apartment_members', currentApartment, reload) : undefined), [currentApartment, reload]);
+
   useEffect(() => {
     if (!apartment) return;
     (async () => {
@@ -56,6 +62,8 @@ export function ApartmentProvider({ children }: { children: ReactNode }) {
       const { data: ps } = ids.length ? await db.from('profiles').select('*').in('id', ids) : { data: [] };
       const byId = new Map(((ps ?? []) as Profile[]).map((p) => [p.id, p]));
       setMembers(ids.map((id) => byId.get(id)).filter((p): p is Profile => Boolean(p)));
+      const { data: gone } = await db.from('former_members').select('*').eq('apartment_id', apartment.id);
+      setFormer(new Map(((gone ?? []) as { user_id: string; full_name: string }[]).map((g) => [g.user_id, g.full_name])));
       if (apartment.landlord_id) {
         const { data: l } = await db.from('profiles').select('*').eq('id', apartment.landlord_id).maybeSingle();
         setLandlord(l as Profile | null);
@@ -68,9 +76,10 @@ export function ApartmentProvider({ children }: { children: ReactNode }) {
       if (!uid) return 'עוזר AI 🤖';
       if (uid === profile?.id) return 'את/ה';
       if (uid === landlord?.id) return `${landlord.full_name} (משכיר/ה)`;
-      return members.find((m) => m.id === uid)?.full_name || 'שותף/ה';
+      const left = former.get(uid);
+      return members.find((m) => m.id === uid)?.full_name || (left ? `${left} (עזב/ה)` : 'שותף/ה');
     },
-    [members, landlord, profile],
+    [members, former, landlord, profile],
   );
 
   const select = (id: string) => {

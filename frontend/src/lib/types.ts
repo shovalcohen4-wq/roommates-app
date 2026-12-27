@@ -18,6 +18,7 @@ export interface Apartment {
   rules_json: Record<string, unknown>;
   invite_code: string;
   task_mode: 'auto' | 'free';
+  premium_until: string | null;
 }
 
 export interface Expense {
@@ -36,7 +37,7 @@ export interface Period {
   id: string;
   started_at: string;
   ended_at: string | null;
-  kind: 'monthly' | 'reset' | null;
+  kind: 'monthly' | 'reset' | 'leave' | 'join' | null;
 }
 
 export interface Settlement {
@@ -46,6 +47,8 @@ export interface Settlement {
   to_user: string;
   amount: number;
   paid_at: string | null;
+  /** null = סומן ידנית, demo = שולם בהדגמה */
+  paid_via: string | null;
 }
 
 export interface Task {

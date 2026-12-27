@@ -12,9 +12,9 @@ import { requireUser } from './auth.js';
 const TABLES = new Set([
   'profiles', 'apartments', 'apartment_members', 'billing_periods', 'expenses', 'settlements',
   'tasks', 'maintenance_issues', 'rent_payments', 'landlord_bills', 'messages', 'notifications', 'listings', 'search_preferences',
-  'listing_questions',
+  'listing_questions', 'former_members', 'calendar_events',
 ]);
-const RPCS = new Set(['create_apartment', 'join_apartment', 'close_period', 'close_deal']);
+const RPCS = new Set(['create_apartment', 'join_apartment', 'close_period', 'close_deal', 'leave_apartment', 'former_debts', 'create_calendar_link']);
 
 const ident = z.string().regex(/^[a-z_][a-z0-9_]{0,62}$/);
 const scalar = z.union([z.string().max(10_000), z.number(), z.boolean(), z.null()]);

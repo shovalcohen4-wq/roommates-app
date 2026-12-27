@@ -9,7 +9,7 @@ import { z } from 'zod';
 import { pool, withUser } from './db.js';
 import { requireUser } from './auth.js';
 
-const CATEGORIES = ['קניות', 'חומרי ניקוי', 'ציוד לבית', 'חשבונות', 'אוכל', 'תיקונים', 'כללי'];
+export const CATEGORIES = ['קניות', 'חומרי ניקוי', 'ציוד לבית', 'חשבונות', 'אוכל', 'תיקונים', 'כללי'];
 
 const SYSTEM = `אתה עוזר בצ'אט פנימי של דירת שותפים בישראל. ענה תמיד בעברית, בקצרה ובנימה חברית.
 תפקידים:
