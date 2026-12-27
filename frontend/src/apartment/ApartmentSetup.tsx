@@ -4,16 +4,18 @@ import { db } from '../lib/api';
 import { useAuth } from '../auth/AuthProvider';
 import { useApartment } from './ApartmentProvider';
 import { errMsg } from '../lib/format';
+import { clearInvite, pendingInvite } from '../lib/invite';
+import FormerDebts from '../tenant/FormerDebts';
 
 export default function ApartmentSetup({ embedded = false }: { embedded?: boolean }) {
   const { profile, signOut } = useAuth();
   const { reload, select } = useApartment();
   const nav = useNavigate();
   const isLandlord = profile?.role === 'landlord';
-  const [mode, setMode] = useState<'join' | 'create'>(isLandlord ? 'create' : 'join');
+  const [mode, setMode] = useState<'join' | 'create'>(isLandlord && !pendingInvite() ? 'create' : 'join');
   const [address, setAddress] = useState('');
   const [rent, setRent] = useState('');
-  const [code, setCode] = useState('');
+  const [code, setCode] = useState(pendingInvite);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -27,6 +29,7 @@ export default function ApartmentSetup({ embedded = false }: { embedded?: boolea
         : await db.rpc('join_apartment', { p_code: code });
     if (res.error) setError(errMsg(res.error));
     else {
+      clearInvite();
       select(res.data as string);
       await reload();
       nav('/');
@@ -63,9 +66,11 @@ export default function ApartmentSetup({ embedded = false }: { embedded?: boolea
             <input className="input tracking-widest text-center uppercase" dir="ltr" required maxLength={6} value={code} onChange={(e) => setCode(e.target.value)} />
           </div>
         )}
+        {mode === 'join' && !isLandlord && <p className="text-xs text-slate-500">משלמים רק על הוצאות מרגע הכניסה. אם יש חשבון פתוח בין השותפים, הוא נסגר ביניהם קודם.</p>}
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="btn-primary w-full" disabled={busy}>{mode === 'create' ? 'יצירת דירה' : 'הצטרפות'}</button>
       </form>
+      {!embedded && !isLandlord && <div className="mt-4"><FormerDebts /></div>}
       {!embedded && <Link to="/search" className="card block text-center mt-4">🔎 {isLandlord ? 'לוח הדירות' : 'עדיין אין דירה? חיפוש דירה'}</Link>}
       {!embedded && <button className="text-sm text-slate-400 mt-8" onClick={signOut}>התנתקות</button>}
     </div>

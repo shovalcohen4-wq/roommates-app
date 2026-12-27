@@ -15,3 +15,4 @@ const run = (name: string, sql: string) => () =>
 cron.schedule('30 23 * * *', run('monthly-settlement', 'select public.run_monthly_close()'), tz);
 cron.schedule('0 8 * * *', run('morning-reminders', 'select public.send_task_reminders(false)'), tz);
 cron.schedule('0 20 * * *', run('evening-reminders', 'select public.send_task_reminders(true)'), tz);
+cron.schedule('0 9 * * *', run('premium-reminders', 'select public.send_premium_reminders()'), tz);

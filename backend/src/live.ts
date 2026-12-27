@@ -16,7 +16,7 @@ interface Client {
 }
 
 const clients = new Set<Client>();
-const MEMBER_ONLY = new Set(['expenses', 'tasks']);
+const MEMBER_ONLY = new Set(['expenses', 'tasks', 'settlements', 'calendar_events']);
 
 async function loadScope(c: Client) {
   const { member, landlord } = await withUser(c.userId, async (tx) => ({

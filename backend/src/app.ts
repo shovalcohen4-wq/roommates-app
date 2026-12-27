@@ -6,6 +6,9 @@ import { dataRouter, BadRequest } from './data.js';
 import { filesRouter } from './files.js';
 import { toursRouter } from './tours.js';
 import { agentRouter } from './agent.js';
+import { paymentsRouter } from './payments.js';
+import { receiptsRouter } from './receipts.js';
+import { calendarRouter } from './calendar.js';
 import { liveHandler } from './live.js';
 
 export function createApp() {
@@ -25,6 +28,9 @@ export function createApp() {
   app.use('/api/files', filesRouter);
   app.use('/api/tours', toursRouter);
   app.use('/api/agent', agentRouter);
+  app.use('/api/payments', paymentsRouter);
+  app.use('/api/receipts', receiptsRouter);
+  app.use('/api/calendar', calendarRouter);
   app.get('/api/live', liveHandler);
 
   // שגיאות: הודעות Postgres שנכתבו בעברית (raise exception) מוחזרות למשתמש; השאר — הודעה כללית

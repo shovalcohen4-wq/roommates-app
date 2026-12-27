@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { db, openFile } from '../lib/api';
 import { subscribe } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
@@ -8,6 +9,11 @@ import { date, dateTime, errMsg, ils } from '../lib/format';
 import type { Expense, Period, Settlement } from '../lib/types';
 import Modal from '../components/Modal';
 import ExpenseForm from '../components/ExpenseForm';
+import PayModal from '../components/PayModal';
+import { isPremium, paySettlement } from '../lib/premium';
+import FormerDebts from './FormerDebts';
+
+const KIND = { monthly: 'חודשי', reset: 'איפוס', leave: 'עזיבת שותף/ה', join: 'כניסת שותף/ה' };
 
 export default function Expenses() {
   const { profile } = useAuth();
@@ -19,6 +25,7 @@ export default function Expenses() {
   const [showSnapshot, setShowSnapshot] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [openHistory, setOpenHistory] = useState<string | null>(null);
+  const [paying, setPaying] = useState<Settlement | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -35,12 +42,14 @@ export default function Expenses() {
 
   useEffect(() => {
     load();
-    return subscribe('expenses', apartment!.id, load);
+    const off = ['expenses', 'settlements'].map((t) => subscribe(t, apartment!.id, load));
+    return () => off.forEach((f) => f());
   }, [load, apartment]);
 
   const open = periods.find((p) => !p.ended_at);
   const closed = periods.filter((p) => p.ended_at);
   const current = expenses.filter((e) => e.period_id === open?.id);
+  const owed = settlements.filter((s) => s.from_user === profile!.id && !s.paid_at && closed.some((p) => p.id === s.period_id));
   const total = current.reduce((a, e) => a + Number(e.amount), 0);
 
   // מצב ביניים (Snapshot) — חישוב בצד הלקוח, ללא שינוי במסד
@@ -84,6 +93,22 @@ export default function Expenses() {
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 
+      {owed.length > 0 && (
+        <div className="card space-y-2">
+          <div className="font-semibold">חובות לתשלום</div>
+          {owed.map((s) => (
+            <div key={s.id} className="flex flex-wrap items-center justify-between gap-2">
+              <span>ל{nameOf(s.to_user)}: <b>{ils(s.amount)}</b></span>
+              <span className="flex flex-wrap gap-1">
+                {isPremium(apartment) ? <button className="btn-primary" onClick={() => setPaying(s)}>💳 תשלום</button>
+                  : <Link to="/premium" className="btn-ghost">⭐ תשלום באפליקציה</Link>}
+                <button className="btn-ghost" onClick={() => markPaid(s)}>שולם</button>
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="flex items-center justify-between">
         <h2 className="h2">הוצאות התקופה</h2>
         <button className="btn-primary" onClick={() => setAdding(true)}>+ הוצאה</button>
@@ -117,7 +142,7 @@ export default function Expenses() {
                   <button className="w-full flex justify-between items-center" onClick={() => setOpenHistory(isOpen ? null : p.id)}>
                     <span>
                       {date(p.started_at)} – {date(p.ended_at!)}{' '}
-                      <span className="chip bg-slate-100 text-slate-600">{p.kind === 'monthly' ? 'חודשי' : 'איפוס'}</span>
+                      <span className="chip bg-slate-100 text-slate-600">{KIND[p.kind ?? 'reset']}</span>
                     </span>
                     <span className="font-semibold">{ils(pe.reduce((a, e) => a + Number(e.amount), 0))}</span>
                   </button>
@@ -127,7 +152,11 @@ export default function Expenses() {
                       {ps.map((s) => (
                         <div key={s.id} className="flex items-center justify-between text-sm">
                           <span>{nameOf(s.from_user)} ← {nameOf(s.to_user)}: <b>{ils(s.amount)}</b></span>
-                          {[s.from_user, s.to_user].includes(profile!.id) ? (
+                          {s.paid_via === 'demo' && s.to_user === profile!.id ? (
+                            <button className="chip bg-emerald-100 text-emerald-700" title="לא עבר כסף. לחיצה מחזירה את החוב לפתוח" onClick={() => markPaid(s)}>שולם בהדגמה · ביטול</button>
+                          ) : s.paid_via ? (
+                            <span className="chip bg-emerald-100 text-emerald-700">{s.paid_via === 'demo' ? 'שולם בהדגמה ✓' : 'שולם באפליקציה ✓'}</span>
+                          ) : [s.from_user, s.to_user].includes(profile!.id) ? (
                             <button className={s.paid_at ? 'chip bg-emerald-100 text-emerald-700' : 'chip bg-amber-100 text-amber-700'} onClick={() => markPaid(s)}>
                               {s.paid_at ? 'שולם ✓' : 'סמן כשולם'}
                             </button>
@@ -143,6 +172,13 @@ export default function Expenses() {
             })}
           </div>
         </>
+      )}
+
+      <FormerDebts />
+
+      {paying && (
+        <PayModal title="תשלום חוב" amount={paying.amount} what={`ל${nameOf(paying.to_user)}`} pay={() => paySettlement(paying.id)}
+          onClose={() => setPaying(null)} onDone={() => { setPaying(null); load(); }} />
       )}
 
       {adding && (
