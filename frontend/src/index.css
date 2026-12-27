@@ -43,6 +43,12 @@ body { -webkit-tap-highlight-color: transparent; }
 .a11y-text { flex: 1; }
 .a11y-reset { background: #fff; border-color: #c92a2a; color: #c92a2a; justify-content: center; font-weight: 600; }
 
+/* בטלפון, כשחלון פתוח מלמטה, הכפתור עובר לרצועה הפנויה שמעליו כדי לא להסתיר תוכן */
+@media (max-width: 639px) {
+  #root:has(.modal) .a11y-box { top: 10px; bottom: auto; }
+  #root:has(.modal) .a11y-panel { top: 54px; bottom: auto; max-height: calc(100vh - 80px); }
+}
+
 html.a11y-font body { font-family: Arial, "Segoe UI", Tahoma, sans-serif; }
 html.a11y-spacing #root { line-height: 1.9; letter-spacing: .05em; word-spacing: .15em; }
 html.a11y-invert :is(img, video, .tour-img) { filter: invert(1) hue-rotate(180deg); }
@@ -64,7 +70,7 @@ html.a11y-dark { color-scheme: dark; }
 html.a11y-dark body { background: #0f1420; color: #e8ecf4; }
 html.a11y-dark #root :is(.card, .bg-white, nav, .a11y-panel) { background-color: #182031; color: #e8ecf4; border-color: #2c3549; }
 html.a11y-dark #root header { background: #0f1420; }
-html.a11y-dark #root :is(.input, .a11y-opt:not([aria-pressed="true"]), .bg-slate-100, .btn-ghost, .bg-brand-50, .bg-violet-50) { background-color: #26324a; color: #e8ecf4; border-color: #3a4763; }
+html.a11y-dark #root :is(.input, .a11y-opt:not([aria-pressed="true"]), .bg-slate-50, .bg-slate-100, .btn-ghost, .bg-brand-50, .bg-violet-50) { background-color: #26324a; color: #e8ecf4; border-color: #3a4763; }
 html.a11y-dark #root :is([class*="text-slate"], .label) { color: #b4bdd0; }
 html.a11y-dark #root [class*="text-brand"] { color: #9dbbff; }
 html.a11y-dark #root .divide-y > * { border-color: #2c3549; }
