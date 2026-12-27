@@ -102,6 +102,9 @@ export default function More() {
       {!isLandlord && <Link to="/issues" className="card block">🛠️ תקלות ודיווח למשכיר</Link>}
       {!isLandlord && <Link to="/bills" className="card block">🧾 חשבונות ותשלומי שכירות</Link>}
 
+      {!isLandlord && <Link to="/guests" className="card block">🛋️ אורחים בדירה</Link>}
+      {!isLandlord && <Link to="/quiet" className="card block">🤫 מצב שקט</Link>}
+
       {isLandlord && <Link to="/search" className="card block">🔎 לוח דירות ופרסום מודעה</Link>}
 
       <NotificationSettings />
