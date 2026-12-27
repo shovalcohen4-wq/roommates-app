@@ -98,6 +98,7 @@ export default function More() {
       </div>
 
       {!isLandlord && <Link to="/premium" className="card block">⭐ {isPremium(apartment) ? 'פרימיום פעיל' : 'חינם או פרימיום'}</Link>}
+      {!isLandlord && <Link to="/mediator" className="card block">⚖️ המגשר: יש ויכוח בדירה?</Link>}
       {!isLandlord && <Link to="/calendar" className="card block">📅 יומן הדירה</Link>}
       {!isLandlord && <Link to="/issues" className="card block">🛠️ תקלות ודיווח למשכיר</Link>}
       {!isLandlord && <Link to="/bills" className="card block">🧾 חשבונות ותשלומי שכירות</Link>}

@@ -9,7 +9,7 @@ import { requireUser } from './auth.js';
  * סוכן החיפוש: עונה על שאלות לפי המודעה בלבד, ומתרגם תיאור חופשי להעדפות חיפוש.
  * בלי ANTHROPIC_API_KEY מוחזר 503, והלקוח נשאר עם הכללים הקבועים (listingAgent.ts).
  */
-async function askJson<T extends z.ZodTypeAny>(system: string, content: string, properties: object, out: T): Promise<z.infer<T> | null> {
+export async function askJson<T extends z.ZodTypeAny>(system: string, content: string, properties: object, out: T): Promise<z.infer<T> | null> {
   try {
     const msg = await new Anthropic({ timeout: 45_000, maxRetries: 1 }).beta.messages.create({
       model: 'claude-opus-5-6',

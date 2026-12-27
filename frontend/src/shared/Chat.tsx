@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { agentApi, db } from '../lib/api';
 import { subscribe } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
@@ -83,7 +83,7 @@ export default function Chat() {
       )}
       {channel === 'internal' && (
         <p className="text-xs text-slate-400 mb-2">
-          טיפ: כתבו "קניתי חומרי ניקוי ב-45 ₪" והעוזר יציע לרשום את ההוצאה. לשאלה לעוזר כתבו @עוזר.
+          טיפ: כתבו "קניתי חומרי ניקוי ב-45 ₪" והעוזר יציע לרשום את ההוצאה. לשאלה לעוזר כתבו @עוזר. ויכוח? <Link to="/mediator" className="text-brand-600">למגשר ⚖️</Link>
         </p>
       )}
 
