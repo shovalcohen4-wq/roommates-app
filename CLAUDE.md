@@ -16,7 +16,7 @@ Branches: `main` = stable, `dev` = development. Remote: GitHub `shovalcohen4-wq/
 1. **New branch:** every new feature starts on its own branch off `dev` (`feature/<short-name>`). Never build a feature directly on `dev` or `main`.
 2. **Tests + E2E regression:** after the feature is built, run `npm test` and `npm run build`, then end-to-end regression tests of the main flows (sign-up/role, apartment create/join, expenses + settlement, tasks, issues, chat, landlord screens), not only the new feature. Add tests for the new feature. All must pass.
 3. **Security review:** run the built-in `/security-review` skill on the branch and fix what it finds (pay special attention to RLS and the landlord/tenant data isolation).
-4. **Pull request:** only after steps 1–3 pass, push the branch and open a GitHub PR into `dev`. The PR description lists the test results and the security-review outcome. `dev` → `main` is a separate PR when releasing.
+4. **Pull request:** only after steps 1–3 pass, push the branch and open a GitHub PR into `dev`. The PR description lists the test results and the security-review outcome. `dev` → `main` is a separate PR when releasing. GitHub Actions (`.github/workflows/tests.yml`) runs both test suites, both builds and all migrations against a temporary Postgres on every PR; merge only when green. It uses no secrets and has no browser tests, so step 2 is still needed.
 
 ## Architecture
 - Frontend (`frontend/src`): React 18 + TS + Vite + Tailwind. No state library — two contexts:
