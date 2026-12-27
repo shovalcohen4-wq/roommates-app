@@ -13,7 +13,7 @@ const demo = (
   id: `demo-${id}`, publisher_id: 'demo', publisher_type, city, rooms, price,
   entry_date: inDays(days), description, contact_name: '', contact_phone: '', created_at: inDays(0),
   smoking: false, pets: description.includes('חיות מחמד'), parking: false,
-  closed_at: null, closed_name: null, closed_start: null, tour_rooms: 0,
+  closed_at: null, closed_name: null, closed_start: null, tour_rooms: id === '1' || id === '2' ? 4 : 0, // הסיורים עצמם ב-demoTour.ts
 });
 
 export const DEMO_LISTINGS: Listing[] = [

@@ -200,6 +200,31 @@ describe('virtual tour, closing a deal and search preferences', () => {
     expect((await request(app).delete(`/api/tours/${room.id}`).set(auth(a))).status).toBe(404);
   });
 
+  it('questions reach only the publisher, without the asker’s identity, and only the publisher answers', async () => {
+    const cols = ['id', 'question', 'answer'];
+    const list = async (u: U) => (await db(u, { table: 'listing_questions', op: 'select', columns: cols, filters: [['listing_id', 'eq', id]] })).body.data;
+    const ask = (u: U, extra = {}) => db(u, { table: 'listing_questions', op: 'insert', values: { listing_id: id, question: 'יש מזגן?', ...extra } });
+    expect((await ask(a)).status).toBe(200);
+    expect((await ask(landlord)).status).toBe(403);
+    for (const extra of [{ asker_id: b.id }, { answer: 'x' }]) expect((await ask(a, extra)).status).toBe(403);
+    const [q] = await list(landlord);
+    expect(q).toMatchObject({ question: 'יש מזגן?', answer: null });
+    expect(await list(b)).toEqual([]);
+    for (const columns of ['*', ['asker_id']]) expect((await db(landlord, { table: 'listing_questions', op: 'select', columns })).status).toBe(403);
+    expect((await db(landlord, { table: 'listing_questions', op: 'select', columns: cols, filters: [['asker_id', 'eq', a.id]] })).status).toBe(403);
+    const answer = (u: U, text: string) => db(u, { table: 'listing_questions', op: 'update', values: { answer: text }, filters: [['id', 'eq', q.id]] });
+    await answer(a, 'מזויף');
+    expect((await list(a))[0].answer).toBeNull();
+    expect((await answer(landlord, 'כן, בסלון')).status).toBe(200);
+    await answer(landlord, 'שינוי');
+    expect((await list(a))[0].answer).toBe('כן, בסלון');
+    const notes = async (u: U) => (await db(u, { table: 'notifications', op: 'select', filters: [['link', 'eq', '/search']] })).body.data;
+    const toLandlord = await notes(landlord);
+    expect(toLandlord).toHaveLength(1);
+    expect(JSON.stringify(toLandlord)).not.toContain('Dana');
+    expect((await notes(a))[0].body).toBe('כן, בסלון');
+  });
+
   it('closing a deal hides the listing, the new tenant’s name and the tour from others', async () => {
     const args = { p_listing: id, p_name: 'נועה', p_start: '2027-01-01' };
     expect((await db(landlord, { table: 'listings', op: 'update', values: { closed_name: 'x' }, filters: [['id', 'eq', id]] })).status).toBe(403);

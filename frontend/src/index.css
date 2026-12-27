@@ -75,4 +75,11 @@ html.a11y-dark.a11y-contrast #root :is([class*="text-slate"], [class*="text-bran
 .tour-stage { position: relative; aspect-ratio: 4 / 3; max-height: 60vh; width: 100%; border-radius: 16px; overflow: hidden; background: #15181d; touch-action: none; cursor: grab; direction: ltr; }
 .tour-stage:focus-visible { outline: 3px solid #2f6fec; outline-offset: 2px; }
 .tour-img { position: absolute; inset: 0; background-repeat: no-repeat; }
+.tour-door { position: absolute; top: 58%; transform: translate(-50%, -50%); background: rgba(255, 255, 255, .94); color: #1e293b; border-radius: 99px; padding: 6px 12px; font-weight: 600; font-size: 13px; white-space: nowrap; box-shadow: 0 6px 18px rgba(0, 0, 0, .3); }
+.tour-door span { color: #2f6fec; }
+.tour-edge { position: absolute; top: 44px; display: flex; flex-direction: column; gap: 5px; max-width: 46%; }
+.tour-edge button { background: rgba(0, 0, 0, .6); color: #fff; border-radius: 99px; padding: 4px 10px; font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tour-map { width: 100%; max-height: 260px; margin-top: 4px; background: #f1f5f9; border-radius: 12px; }
+.tour-map-room { cursor: pointer; }
+.tour-map-room:focus-visible rect { stroke: #ffbf00; stroke-width: 4; }
 .tour-btn { width: 40px; height: 40px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; font-size: 18px; }
