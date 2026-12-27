@@ -68,7 +68,7 @@ export function startListener() {
 }
 
 export async function liveHandler(req: Request, res: Response) {
-  const userId = userFromToken(bearer(req));
+  const userId = await userFromToken(bearer(req));
   if (!userId) return res.status(401).end();
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',

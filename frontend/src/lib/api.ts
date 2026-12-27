@@ -103,6 +103,8 @@ export const authApi = {
     request<{ token: string }>('/api/auth/signup', { method: 'POST', body: JSON.stringify(b) }),
   login: (email: string, password: string) =>
     request<{ token: string }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) }),
+  forgot: (email: string) => request('/api/auth/forgot', { method: 'POST', body: JSON.stringify({ email }) }),
+  reset: (token: string, password: string) => request('/api/auth/reset', { method: 'POST', body: JSON.stringify({ token, password }) }),
   me: () => request<{ profile: any }>('/api/auth/me'),
 };
 

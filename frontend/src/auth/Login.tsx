@@ -34,7 +34,8 @@ export default function Login() {
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="btn-primary w-full" disabled={busy}>{busy ? 'מתחבר…' : 'כניסה'}</button>
       </form>
-      <p className="mt-4 text-center text-sm text-slate-500">
+      <p className="mt-4 text-center text-sm"><Link to="/forgot" className="text-brand-600 font-medium">שכחתי סיסמה</Link></p>
+      <p className="mt-2 text-center text-sm text-slate-500">
         אין לך חשבון? <Link to="/signup" className="text-brand-600 font-medium">הרשמה</Link>
       </p>
     </AuthShell>
