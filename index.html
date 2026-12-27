@@ -653,7 +653,7 @@ function passesHard(l, p) {
 }
 function feed() {
   const p = state.prefs, shown = [], hidden = [];
-  state.listings.filter(l => !l.closed).forEach(l => { const fail = passesHard(l, p); if (fail.length) hidden.push({ l, fail }); else shown.push({ l, s: scoreListing(l, p) }); });
+  state.listings.filter(l => !l.closed && !(state.session.role === 'tenant' && l.apartment_id === apt().apartment_id)).forEach(l => { const fail = passesHard(l, p); if (fail.length) hidden.push({ l, fail }); else shown.push({ l, s: scoreListing(l, p) }); });
   shown.sort((a, b) => (b.l.premium - a.l.premium) || (b.s.total - a.s.total));
   return { shown, hidden };
 }
@@ -710,7 +710,7 @@ function pushMsg(channel, sender_id, content, extra = {}) {
 
 /* ---------- views ---------- */
 const TABS = {
-  tenant: [['expenses', 'הוצאות', 'wallet'], ['tasks', 'משימות', 'check'], ['issues', 'תקלות', 'tool'], ['chat', 'צ׳אט', 'chat'], ['home', 'הדירה', 'home']],
+  tenant: [['expenses', 'הוצאות', 'wallet'], ['tasks', 'משימות', 'check'], ['issues', 'תקלות', 'tool'], ['chat', 'צ׳אט', 'chat'], ['home', 'הדירה', 'home'], ['search', 'חיפוש דירות', 'search']],
   landlord: [['rent', 'שכירות', 'cash'], ['issues', 'תקלות', 'tool'], ['bills', 'חשבונות', 'file'], ['chat', 'צ׳אט', 'chat'], ['contract', 'חוזה', 'key']],
   seeker: [['prefs', 'העדפות', 'sliders'], ['feed', 'פיד דירות', 'search'], ['chat', 'צ׳אט', 'chat']],
 };
@@ -730,7 +730,12 @@ function header() {
     </div>` : ''}
   </header>`;
 }
+// Tenants browse listings through their own routes ('chat' is taken by the apartment chat).
+const SEARCH_PATHS = { seeker: { feed: 'seeker/feed', prefs: 'seeker/prefs', chat: 'seeker/chat', tour: 'seeker/tour' }, tenant: { feed: 'tenant/search', prefs: 'tenant/prefs', chat: 'tenant/ask', tour: 'tenant/visit' } };
+const searchPaths = () => SEARCH_PATHS[state.session.role] || SEARCH_PATHS.seeker;
+const isSearching = () => state.session.role === 'seeker' || /^tenant\/(search|prefs|ask|visit)\b/.test(route);
 function nav(role, tab) {
+  if (role === 'tenant' && ['prefs', 'ask', 'visit'].includes(tab)) tab = 'search';
   return `<nav class="bottom">${TABS[role].map(([k, label, ic]) => `<a href="#/${role}/${k}" class="${k === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`;
 }
 
@@ -1009,7 +1014,7 @@ function viewSeekerPrefs() {
 }
 function viewSeekerFeed() {
   const { shown, hidden } = feed();
-  return `<main><div class="spread"><h2>פיד דירות</h2><a class="btn ghost sm" href="#/seeker/prefs" style="text-decoration:none">עריכת העדפות</a></div>
+  return `<main><div class="spread"><h2>פיד דירות</h2><a class="btn ghost sm" href="#/${searchPaths().prefs}" style="text-decoration:none">עריכת העדפות</a></div>
     <p class="small muted" style="margin-top:-6px">ממוין לפי ציון התאמה. ${hidden.length} מודעות סוננו לפי תנאי הסף.</p>
     ${shown.map(({ l, s }) => `<div class="card listing">
       <div class="spread"><div class="grow">${l.premium ? '<span class="pill warn">מקודם</span> ' : ''}<span class="pill gray">${l.publisher_type === 'Landlord' ? 'דירה שלמה · משכיר' : 'חדר · שוכרים מחפשים שותף'}</span>
@@ -1018,8 +1023,8 @@ function viewSeekerFeed() {
       <div class="bar"><i style="width:${s.total}%"></i></div>
       <div class="tags"><span class="pill ${s.priceS === 100 ? 'ok' : 'warn'}">מחיר ${money(l.price)}${s.priceS < 100 ? ' · מעל התקציב' : ''}</span><span class="pill ${s.dateS >= 80 ? 'ok' : 'warn'}">תאריך ${s.dateS}%</span><span class="pill ${s.areaS === 100 ? 'ok' : 'gray'}">אזור ${s.areaS}%</span></div>
       <div class="tags">${l.hard_constraints_json.smoking ? '<span class="pill gray">מותר עישון</span>' : '<span class="pill gray">ללא מעשנים</span>'}${l.hard_constraints_json.pets ? '<span class="pill gray">חיות מחמד</span>' : ''}${l.hard_constraints_json.parking ? '<span class="pill gray">חניה</span>' : ''}</div>
-      ${state.tours[l.listing_id] && state.tours[l.listing_id].published && state.tours[l.listing_id].rooms.length ? `<a class="btn ghost block" href="#/seeker/tour/${l.listing_id}" style="margin-top:12px">🏠 סיור וירטואלי בדירה · ${countText(state.tours[l.listing_id].rooms.length, 'חדר אחד', 'חדרים')}</a>` : ''}
-      <a class="btn block" href="#/seeker/chat/${l.listing_id}" style="margin-top:8px;text-align:center;text-decoration:none">שאלה לסוכן המודעה</a>
+      ${state.tours[l.listing_id] && state.tours[l.listing_id].published && state.tours[l.listing_id].rooms.length ? `<a class="btn ghost block" href="#/${searchPaths().tour}/${l.listing_id}" style="margin-top:12px">🏠 סיור וירטואלי בדירה · ${countText(state.tours[l.listing_id].rooms.length, 'חדר אחד', 'חדרים')}</a>` : ''}
+      <a class="btn block" href="#/${searchPaths().chat}/${l.listing_id}" style="margin-top:8px;text-align:center;text-decoration:none">שאלה לסוכן המודעה</a>
     </div>`).join('') || '<div class="card muted">אין מודעות שעומדות בכל תנאי הסף. נסו לרכך פילטר קשיח.</div>'}
     ${hidden.length ? `<details class="card"><summary>מודעות שסוננו (${hidden.length})</summary><ul class="list" style="margin-top:6px">${hidden.map(({ l, fail }) => `<li><b>${esc(l.title)}</b><div class="small muted">סיבה: ${fail.join(', ')}</div></li>`).join('')}</ul></details>` : ''}
   </main>`;
@@ -1028,11 +1033,11 @@ function viewSeekerChat(sub) {
   const l = state.listings.find(x => x.listing_id === sub);
   if (!l) {
     const convs = state.listings.filter(x => state.messages.some(m => m.channel === 'listing:' + x.listing_id && m.sender_id === me()));
-    return `<main><h2>שיחות</h2>${convs.length ? convs.map(x => `<a class="card row" href="#/seeker/chat/${x.listing_id}" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.publisher_name)}</span></span>›</a>`).join('') : '<div class="card muted">עוד אין שיחות. בחרו מודעה בפיד ושאלו את הסוכן שלה.</div>'}</main>`;
+    return `<main><h2>שיחות</h2>${convs.length ? convs.map(x => `<a class="card row" href="#/${searchPaths().chat}/${x.listing_id}" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.publisher_name)}</span></span>›</a>`).join('') : '<div class="card muted">עוד אין שיחות. בחרו מודעה בפיד ושאלו את הסוכן שלה.</div>'}</main>`;
   }
   const ch = 'listing:' + l.listing_id;
   if (!state.messages.some(m => m.channel === ch)) pushMsg(ch, 'ai', `שלום! אני סוכן הסינון של "${l.title}". אפשר לשאול על מחיר, תאריך כניסה, שותפים, חיות מחמד ועוד.`);
-  return `<main><a href="#/seeker/feed" class="small" style="color:var(--brand)">→ חזרה לפיד</a><h2 style="margin:4px 0">${esc(l.title)}</h2><p class="small muted" style="margin:0 0 8px">מפרסם: ${esc(l.publisher_name)} · הסוכן עונה רק על מידע שפורסם מראש</p>
+  return `<main><a href="#/${searchPaths().feed}" class="small" style="color:var(--brand)">→ חזרה לפיד</a><h2 style="margin:4px 0">${esc(l.title)}</h2><p class="small muted" style="margin:0 0 8px">מפרסם: ${esc(l.publisher_name)} · הסוכן עונה רק על מידע שפורסם מראש</p>
     ${chatView(ch, { placeholder: 'שאלה על הדירה...', chips: ['כמה עולה?', 'מותר כלב?', 'מי השותפים?', 'אפשר הנחה במחיר?'] })}</main>`;
 }
 
@@ -1236,10 +1241,10 @@ function minimap(t, cur) {
 }
 
 function viewTour(lid) {
-  const role = state.session.role, l = state.listings.find(x => x.listing_id === lid), t = l && state.tours[lid];
-  const back = role === 'seeker' ? ['#/seeker/feed', 'חזרה לפיד'] : [`#/${role}/touredit/${lid}`, 'חזרה לעריכת הסיור'];
+  const role = state.session.role, l = state.listings.find(x => x.listing_id === lid), t = l && state.tours[lid], seeker = isSearching();
+  const back = seeker ? [`#/${searchPaths().feed}`, 'חזרה לפיד'] : [`#/${role}/touredit/${lid}`, 'חזרה לעריכת הסיור'];
   const head = `<a href="${back[0]}" class="small" style="color:var(--brand)">→ ${back[1]}</a>`;
-  if (!t || !t.rooms.length || (role === 'seeker' && !t.published)) return `<main>${head}<div class="card muted" style="margin-top:10px">אין עדיין סיור וירטואלי למודעה הזו.</div></main>`;
+  if (!t || !t.rooms.length || (seeker && !t.published)) return `<main>${head}<div class="card muted" style="margin-top:10px">אין עדיין סיור וירטואלי למודעה הזו.</div></main>`;
   if (TV.lid !== lid) Object.assign(TV, { lid, room: t.rooms[0].id, yaw: 0.5, zoom: 1, frame: 0, hint: true });
   const r = tourRoom(t, TV.room); TV.room = r.id;
   const nPhotos = t.rooms.filter(x => x.kind !== 'walk').length, nVideos = t.rooms.length - nPhotos;
@@ -1247,7 +1252,7 @@ function viewTour(lid) {
   const walk = r.kind === 'walk';
   return `<main>${head}
     <h2 style="margin:4px 0 2px">סיור וירטואלי</h2>
-    <p class="small muted" style="margin:0 0 10px">${esc(l.title)} · נבנה מ־${src} שהעלו ${esc(l.publisher_name)}${t.source === 'demo' ? ' (תמונות הדמה)' : ''}${role !== 'seeker' && !t.published ? ' · <span class="pill warn">טיוטה</span>' : ''}</p>
+    <p class="small muted" style="margin:0 0 10px">${esc(l.title)} · נבנה מ־${src} שהעלו ${esc(l.publisher_name)}${t.source === 'demo' ? ' (תמונות הדמה)' : ''}${!seeker && !t.published ? ' · <span class="pill warn">טיוטה</span>' : ''}</p>
     <div class="tour-stage" id="tstage" tabindex="0" role="application" aria-roledescription="סיור וירטואלי" aria-label="${esc(r.name)}. ${walk ? 'חץ למעלה ולמטה כדי ללכת קדימה ואחורה' : 'חיצים ימינה ושמאלה כדי להסתכל סביב, חץ למעלה כדי לעבור בפתח שמולכם'}">
       <div class="tour-img" id="timg"></div>
       <div id="thot"></div>
@@ -1261,7 +1266,7 @@ function viewTour(lid) {
       </div>
     </div>
     <div class="card" style="margin-top:12px"><div class="spread"><h3 style="margin:0">מפת הדירה</h3><span class="small muted">לחצו על חדר כדי לעבור אליו</span></div>${minimap(t, r)}</div>
-    ${role === 'seeker' ? `<a class="btn block" href="#/seeker/chat/${lid}">יש שאלה? צ׳אט עם סוכן המודעה</a>` : ''}
+    ${seeker ? `<a class="btn block" href="#/${searchPaths().chat}/${lid}">יש שאלה? צ׳אט עם סוכן המודעה</a>` : ''}
     <p class="small muted">ההדמיה נבנית מהתמונות והסרטונים שהמפרסמים העלו: תמונה רחבה הופכת למבט 360° שאפשר לסובב, וסרטון הליכה הופך למעבר שאפשר לנוע בו קדימה ואחורה.</p>
   </main>`;
 }
@@ -1414,6 +1419,7 @@ const VIEWS = {
   'tenant/expenses': viewTenantExpenses, 'tenant/tasks': viewTenantTasks, 'tenant/issues': viewTenantIssues, 'tenant/chat': viewTenantChat, 'tenant/home': viewTenantHome,
   'landlord/rent': viewLandlordRent, 'landlord/issues': viewLandlordIssues, 'landlord/bills': viewLandlordBills, 'landlord/chat': viewLandlordChat, 'landlord/contract': viewLandlordContract,
   'seeker/prefs': viewSeekerPrefs, 'seeker/feed': viewSeekerFeed, 'seeker/chat': viewSeekerChat,
+  'tenant/search': viewSeekerFeed, 'tenant/prefs': viewSeekerPrefs, 'tenant/ask': viewSeekerChat, 'tenant/visit': viewTour,
   'seeker/tour': viewTour, 'tenant/tour': viewTour, 'landlord/tour': viewTour, 'tenant/touredit': viewTourEdit, 'landlord/touredit': viewTourEdit,
 };
 
@@ -1649,7 +1655,7 @@ const FORMS = {
     save();
     const good = feed().shown.filter(x => x.s.total >= 80).length;
     toast('match', good ? `נמצאו ${good} דירות עם התאמה של 80% ומעלה.` : 'אין כרגע דירות עם התאמה גבוהה. נעדכן כשתתפרסם אחת.', '🔔 התאמת דירה');
-    go('seeker/feed');
+    go(searchPaths().feed);
   },
   chat(f, fd) {
     const text = (fd.get('text') || '').trim(); if (!text) return;
@@ -1660,7 +1666,7 @@ const FORMS = {
       if (r) pushMsg('internal', 'ai', r.content, r.kind === 'proposal' ? { kind: 'proposal', data: r.data, status: 'pending' } : {});
     } else if (ch === 'landlord') {
       toast('messages', `${user(me()).name}: ${text}`, state.session.role === 'landlord' ? '🔔 נשלחה התראה לשוכרים' : '🔔 נשלחה התראה למשכירה');
-    } else if (ch.startsWith('listing:') && state.session.role === 'seeker') {
+    } else if (ch.startsWith('listing:') && isSearching()) {
       const l = state.listings.find(x => 'listing:' + x.listing_id === ch);
       const r = listingAgent(l, text);
       setTimeout(() => { pushMsg(ch, 'ai', r.content, r.handoff ? { kind: 'handoff' } : {}); if (r.handoff) toast('messages', `שאלה ממועמד הועברה אל ${l.publisher_name}`, '🔔 הודעה חדשה למפרסם'); render(); }, 450);
