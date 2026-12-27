@@ -5,6 +5,7 @@ import type { Listing } from './types';
 const make = (id: string, city: string, price: number, rooms: number, publisher_type: Listing['publisher_type']): Listing => ({
   id, city, price, rooms, publisher_type, publisher_id: 'u', description: '', entry_date: null,
   contact_name: '', contact_phone: '0501234567', created_at: '',
+  smoking: false, pets: false, parking: false, closed_at: null, closed_name: null, closed_start: null, tour_rooms: 0,
 });
 const items = [
   make('a', 'תל אביב', 7000, 3, 'landlord'),

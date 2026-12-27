@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import { authRouter } from './auth.js';
 import { dataRouter, BadRequest } from './data.js';
 import { filesRouter } from './files.js';
+import { toursRouter } from './tours.js';
 import { agentRouter } from './agent.js';
 import { liveHandler } from './live.js';
 
@@ -22,6 +23,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/db', dataRouter);
   app.use('/api/files', filesRouter);
+  app.use('/api/tours', toursRouter);
   app.use('/api/agent', agentRouter);
   app.get('/api/live', liveHandler);
 

@@ -172,6 +172,55 @@ describe('apartment search', () => {
   });
 });
 
+describe('virtual tour, closing a deal and search preferences', () => {
+  const jpg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+  const tag = `tour-${run}`;
+  const find = async (u: U) => (await db(u, { table: 'listings', op: 'select', filters: [['description', 'eq', tag]] })).body.data;
+  const add = (u: U, listing_id: string, file = jpg) => request(app).post('/api/tours').set(auth(u))
+    .field('listing_id', listing_id).field('name', 'סלון').field('kind', 'photo').field('width', '10').field('height', '10')
+    .attach('file', file, { filename: 'r.jpg', contentType: 'image/jpeg' });
+  const rooms = async (u: U, id: string) => (await request(app).get('/api/tours').query({ listing_id: id }).set(auth(u))).body.data;
+  let id: string;
+
+  beforeAll(async () => {
+    await db(landlord, { table: 'listings', op: 'insert', values: { city: 'חיפה', rooms: 3, price: 4000, description: tag, contact_phone: '0501234567', parking: true } });
+    id = (await find(landlord))[0].id;
+  });
+
+  it('only the publisher edits the tour; everyone signed in can view it', async () => {
+    expect((await add(b, id)).status).toBe(403);
+    expect((await add(landlord, id, Buffer.from('<svg onload=x>'))).status).toBe(400);
+    expect((await add(landlord, id)).status).toBe(200);
+    expect((await find(a))[0].tour_rooms).toBe(1);
+    const [room] = await rooms(a, id);
+    const media = await request(app).get(`/api/tours/${room.id}/media`).set(auth(a));
+    expect(media.status).toBe(200);
+    expect(media.headers['content-type']).toBe('image/jpeg');
+    expect((await request(app).get(`/api/tours/${room.id}/media`)).status).toBe(401);
+    expect((await request(app).delete(`/api/tours/${room.id}`).set(auth(a))).status).toBe(404);
+  });
+
+  it('closing a deal hides the listing, the new tenant’s name and the tour from others', async () => {
+    const args = { p_listing: id, p_name: 'נועה', p_start: '2027-01-01' };
+    expect((await db(landlord, { table: 'listings', op: 'update', values: { closed_name: 'x' }, filters: [['id', 'eq', id]] })).status).toBe(403);
+    expect((await rpc(a, 'close_deal', args)).status).toBe(400);
+    const [room] = await rooms(a, id);
+    expect((await rpc(landlord, 'close_deal', args)).status).toBe(200);
+    expect(await find(a)).toEqual([]);
+    expect(await rooms(a, id)).toEqual([]);
+    expect((await request(app).get(`/api/tours/${room.id}/media`).set(auth(a))).status).toBe(404);
+    expect((await find(landlord))[0]).toMatchObject({ closed_name: 'נועה', closed_start: '2027-01-01' });
+    expect((await rpc(landlord, 'close_deal', args)).status).toBe(400);
+  });
+
+  it('search preferences are private, also from roommates and the landlord', async () => {
+    expect((await db(a, { table: 'search_preferences', op: 'insert', values: { prefs: { city: 'חיפה' } } })).status).toBe(200);
+    expect((await db(a, { table: 'search_preferences', op: 'select' })).body.data[0].prefs.city).toBe('חיפה');
+    for (const u of [b, landlord]) expect((await db(u, { table: 'search_preferences', op: 'select' })).body.data).toEqual([]);
+    expect((await db(b, { table: 'search_preferences', op: 'insert', values: { user_id: landlord.id, prefs: {} } })).status).toBe(403);
+  });
+});
+
 describe('files', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 

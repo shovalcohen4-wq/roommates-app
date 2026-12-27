@@ -2,6 +2,7 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import A11yMenu from './components/A11yMenu';
 import { AuthProvider } from './auth/AuthProvider';
 import './index.css';
 
@@ -11,6 +12,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
       <AuthProvider>
         <App />
       </AuthProvider>
+      <A11yMenu />
     </BrowserRouter>
   </React.StrictMode>,
 );
