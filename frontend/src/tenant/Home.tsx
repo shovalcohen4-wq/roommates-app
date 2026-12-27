@@ -83,6 +83,8 @@ export default function TenantHome() {
         <Link to="/chat" className="card text-center">💬<div className="text-sm mt-1">צ׳אט דירתי</div></Link>
         <Link to="/bills" className="card text-center">🧾<div className="text-sm mt-1">חשבונות וחוזה</div></Link>
         <Link to="/calendar" className="card text-center">📅<div className="text-sm mt-1">יומן הדירה</div></Link>
+        <Link to="/guests" className="card text-center">🛋️<div className="text-sm mt-1">אורחים</div></Link>
+        <Link to="/quiet" className="card text-center">🤫<div className="text-sm mt-1">מצב שקט</div></Link>
         <Link to="/premium" className="card text-center">⭐<div className="text-sm mt-1">{isPremium(apartment) ? 'פרימיום פעיל' : 'שדרוג לפרימיום'}</div></Link>
       </div>
     </>

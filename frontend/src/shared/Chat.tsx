@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { agentApi, db } from '../lib/api';
 import { subscribe } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
@@ -70,7 +70,7 @@ export default function Chat() {
   }
 
   return (
-    <div className="flex flex-col h-[calc(100vh-9rem)]">
+    <div className="flex flex-col h-[calc(100vh-9rem-var(--quiet,0px))]">
       {!isLandlord && (
         <div className="flex bg-slate-100 rounded-xl p-1 text-sm mb-3">
           <button className={`flex-1 py-1.5 rounded-lg ${channel === 'internal' ? 'bg-white shadow-sm font-medium' : ''}`} onClick={() => setChannel('internal')}>
@@ -83,7 +83,7 @@ export default function Chat() {
       )}
       {channel === 'internal' && (
         <p className="text-xs text-slate-400 mb-2">
-          טיפ: כתבו "קניתי חומרי ניקוי ב-45 ₪" והעוזר יציע לרשום את ההוצאה. לשאלה לעוזר כתבו @עוזר.
+          טיפ: כתבו "קניתי חומרי ניקוי ב-45 ₪" והעוזר יציע לרשום את ההוצאה. לשאלה לעוזר כתבו @עוזר. ויכוח? <Link to="/mediator" className="text-brand-600">למגשר ⚖️</Link>
         </p>
       )}
 

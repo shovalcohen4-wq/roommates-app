@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { db } from '../lib/api';
 import { subscribe } from '../lib/live';
 import { useAuth } from '../auth/AuthProvider';
@@ -125,6 +126,8 @@ export default function Tasks() {
           </div>
         </>
       )}
+
+      <Link to="/mediator" className="card block text-center">⚖️ ויכוח על מי עושה יותר? למגשר</Link>
 
       {adding && (
         <Modal title="משימה חדשה" onClose={() => setAdding(false)}>

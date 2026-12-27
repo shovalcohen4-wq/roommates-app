@@ -112,6 +112,16 @@ export const agentApi = (apartment_id: string, text: string) =>
   request<{ proposal: { amount: number; category: string; description: string } | null; reply: string | null }>(
     '/api/agent', { method: 'POST', body: JSON.stringify({ apartment_id, text }) });
 
+export type Topic = 'cleaning' | 'dishes' | 'trash' | 'laundry' | 'tasks' | 'expenses';
+export interface Ruling {
+  topic: Topic | null; days: number; ai: boolean; verdict: string; tip: string;
+  rows: { id: string; name: string; value: number; pct: number; overdue: number; items: { title: string; n: number }[] }[];
+  /** task_id = העברת משימה פתוחה, null = משימה חדשה */
+  actions: { title: string; to: string; task_id: string | null }[];
+}
+export const mediateApi = (apartment_id: string, text: string, days: number, topic?: Topic) =>
+  request<Ruling>('/api/agent/mediate', { method: 'POST', body: JSON.stringify({ apartment_id, text, days, topic }) });
+
 /** העלאת קובץ (תמונה או PDF עד 5MB); מחזיר את הנתיב לשמירה בעמודת *_path */
 export async function uploadFile(apartmentId: string, kind: string, file: File): Promise<string> {
   const fd = new FormData();

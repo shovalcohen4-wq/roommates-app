@@ -10,6 +10,8 @@ const TYPES: { key: string; label: string; desc: string }[] = [
   { key: 'monthly_summary', label: 'סיכום כספי חודשי', desc: 'מאזן הקיזוזים בסוף החודש' },
   { key: 'issues', label: 'עדכוני תקלות', desc: 'דיווח חדש ושינוי סטטוס טיפול' },
   { key: 'members', label: 'שותפים ומנוי', desc: 'כששותף נכנס או עוזב, וכשהדירה משודרגת' },
+  { key: 'guests', label: 'אורחים', desc: 'כששותף רושם אורח או אורחת' },
+  { key: 'quiet', label: 'מצב שקט', desc: 'כששותף מבקש שקט, עם הסיבה ושעת הסיום' },
   { key: 'reminders', label: 'תזכורות אוטומטיות (פרימיום)', desc: 'חובות, שכירות, חשבונות ואירועים ביומן' },
   { key: 'apartment_match', label: 'התאמת דירה', desc: 'כשמתפרסמת דירה שעונה על העדפות החיפוש שלך' },
 ];
