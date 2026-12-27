@@ -4,6 +4,7 @@ import { useAuth } from '../auth/AuthProvider';
 import Modal from '../components/Modal';
 import { date, errMsg, ils, todayISO } from '../lib/format';
 import { EMPTY_FILTER, filterListings, type ListingFilter } from '../lib/listings';
+import { DEMO_ENABLED, DEMO_LISTINGS } from '../lib/demoListings';
 import type { Listing } from '../lib/types';
 
 const TYPE_LABEL: Record<Listing['publisher_type'], string> = {
@@ -25,7 +26,9 @@ export default function Search() {
   }, []);
   useEffect(() => { load(); }, [load]);
 
-  const shown = useMemo(() => filterListings(items ?? [], filter), [items, filter]);
+  const isDemo = DEMO_ENABLED && !error && items?.length === 0;
+  const all = useMemo(() => (isDemo ? DEMO_LISTINGS : items ?? []), [isDemo, items]);
+  const shown = useMemo(() => filterListings(all, filter), [all, filter]);
   const set = (patch: Partial<ListingFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
   async function remove(l: Listing) {
@@ -60,8 +63,12 @@ export default function Search() {
       {error && <p className="text-sm text-red-600">{error}</p>}
       {items && !error && shown.length === 0 && (
         <div className="card text-center text-slate-400">
-          {items.length === 0 ? 'עדיין לא פורסמו מודעות' : 'אין מודעות שמתאימות לסינון'}
+          {all.length === 0 ? 'עדיין לא פורסמו מודעות' : 'אין מודעות שמתאימות לסינון'}
         </div>
+      )}
+
+      {isDemo && (
+        <p className="text-sm text-slate-500">אלה מודעות לדוגמה. הן ייעלמו כשתפורסם מודעה אמיתית.</p>
       )}
 
       {shown.map((l) => (
@@ -79,7 +86,9 @@ export default function Search() {
             </div>
           </div>
           {l.description && <p className="text-sm whitespace-pre-wrap break-words">{l.description}</p>}
-          {l.publisher_id === profile!.id ? (
+          {isDemo ? (
+            <span className="chip bg-brand-50 text-brand-700">מודעה לדוגמה</span>
+          ) : l.publisher_id === profile!.id ? (
             <button className="text-sm text-red-600" onClick={() => remove(l)}>מחיקת המודעה שלי</button>
           ) : (
             <a className="btn-ghost w-full" href={`tel:${l.contact_phone.replace(/[ -]/g, '')}`}>
