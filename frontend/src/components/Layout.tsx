@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { db } from '../lib/api';
 import { subscribe } from '../lib/live';
@@ -6,6 +6,8 @@ import { pushActive } from '../lib/push';
 import { useAuth } from '../auth/AuthProvider';
 import { useApartment } from '../apartment/ApartmentProvider';
 import type { Notification } from '../lib/types';
+import { clock, isNow, quietRange } from '../lib/house';
+import { useQuiet } from '../tenant/useHouse';
 
 const TENANT_NAV = [
   { to: '/', label: 'בית', icon: '🏠' },
@@ -32,7 +34,9 @@ const SEEKER_NAV = [
 
 export default function Layout() {
   const { profile } = useAuth();
-  const { apartment } = useApartment();
+  const { apartment, nameOf } = useApartment();
+  const { quiet, now } = useQuiet(profile?.role === 'tenant' && apartment ? apartment.id : null);
+  const active = quiet.filter((q) => isNow(quietRange(q), now));
   const [unread, setUnread] = useState(0);
   const nav = profile?.role === 'landlord' ? LANDLORD_NAV : profile?.role === 'seeker' ? SEEKER_NAV : TENANT_NAV;
 
@@ -61,7 +65,7 @@ export default function Layout() {
   }, [profile]);
 
   return (
-    <div className="min-h-screen pb-20 max-w-2xl mx-auto">
+    <div className="min-h-screen pb-20 max-w-2xl mx-auto" style={{ '--quiet': `${active.length * 4.25}rem` } as CSSProperties}>
       <header className="sticky top-0 z-10 bg-slate-50/90 backdrop-blur px-4 py-3 flex items-center justify-between">
         <div>
           <div className="text-xs text-slate-400">{profile?.role === 'landlord' ? 'משכיר/ה' : profile?.role === 'seeker' ? 'מחפש/ת דירה' : 'הדירה שלי'}</div>
@@ -77,6 +81,13 @@ export default function Layout() {
         </Link>
       </header>
       <main className="px-4 space-y-4">
+        {/* גובה קבוע, כדי שמסך הצ'אט ידע כמה מקום נשאר לו */}
+        {active.map((q) => (
+          <Link key={q.id} to="/quiet" className="h-[3.25rem] flex flex-col justify-center rounded-xl bg-amber-100 text-amber-800 px-3 text-sm leading-tight">
+            <span className="font-semibold truncate">🤫 {q.user_id === profile!.id ? 'ביקשת שקט' : nameOf(q.user_id)} עד {clock(q.ends_at)}: {q.reason}</span>
+            <span className="text-xs truncate">{q.user_id === profile!.id ? 'השותפים קיבלו הודעה. לסיום מוקדם לוחצים כאן' : 'לא להרעיש ולא להזמין אורחים'}</span>
+          </Link>
+        ))}
         <Outlet />
       </main>
       <nav className="fixed bottom-0 inset-x-0 bg-white border-t border-slate-100">
