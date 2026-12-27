@@ -15,7 +15,8 @@ export const EMPTY_PREFS: SearchPrefs = { city: '', budget: null, rooms: null, e
 export const passesHard = (l: Listing, p: SearchPrefs) =>
   !(p.noSmoking && l.smoking) && !(p.pets && !l.pets) && !(p.parking && !l.parking);
 
-/** ציון 0–100 לפי ההעדפות שמולאו בלבד; null כשלא הוגדרה אף העדפה גמישה */
+/** אותו חישוב נמצא גם ב-SQL (listing_match, להתראות על דירה חדשה) — לשנות את שניהם יחד.
+ * ציון 0–100 לפי ההעדפות שמולאו בלבד; null כשלא הוגדרה אף העדפה גמישה */
 export function matchScore(l: Listing, p: SearchPrefs): number | null {
   const parts: [score: number, weight: number][] = [];
   if (p.budget) parts.push([l.price <= p.budget ? 100 : Math.max(0, 100 - ((l.price - p.budget) / p.budget) * 250), 45]);

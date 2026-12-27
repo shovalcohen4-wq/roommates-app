@@ -20,11 +20,14 @@ import Chat from './shared/Chat';
 import More from './shared/More';
 import Notifications from './shared/Notifications';
 import Search from './shared/Search';
+import SeekerMore from './shared/SeekerMore';
+import Stats from './shared/Stats';
 
 export default function App() {
   const { session, profile, loading } = useAuth();
 
   if (!isConfigured) return <SetupNeeded />;
+  if (location.pathname === '/stats') return <Stats />;
   if (loading) return <Spinner />;
 
   if (!session)
@@ -51,6 +54,19 @@ function AppRoutes() {
   const isLandlord = profile!.role === 'landlord';
 
   if (loading) return <Spinner />;
+  if (profile!.role === 'seeker')
+    return (
+      <Routes>
+        <Route path="join" element={<ApartmentSetup />} />
+        <Route element={<Layout />}>
+          <Route index element={<Search />} />
+          <Route path="search" element={<Search />} />
+          <Route path="more" element={<SeekerMore />} />
+          <Route path="notifications" element={<Notifications />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    );
   // גם מי שעדיין אין לו דירה יכול לחפש
   if (!apartment)
     return (

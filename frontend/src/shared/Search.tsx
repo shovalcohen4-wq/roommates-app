@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
-import { db } from '../lib/api';
+import { db, request } from '../lib/api';
 import { useAuth } from '../auth/AuthProvider';
 import Modal from '../components/Modal';
 import { date, errMsg, ils, todayISO } from '../lib/format';
@@ -7,6 +7,8 @@ import { EMPTY_FILTER, filterListings, type ListingFilter } from '../lib/listing
 import { DEMO_ENABLED, DEMO_LISTINGS } from '../lib/demoListings';
 import { EMPTY_PREFS, matchScore, passesHard, type SearchPrefs } from '../lib/match';
 import { celebrate } from '../lib/celebrate';
+import { buyBoost, usePayConfig } from '../lib/premium';
+import PayModal from '../components/PayModal';
 import Tour from './Tour';
 import ListingChat, { QuestionInbox } from './ListingChat';
 import type { Listing, ListingQuestion } from '../lib/types';
@@ -24,6 +26,8 @@ export default function Search() {
   const [prefs, setPrefs] = useState<SearchPrefs>(EMPTY_PREFS);
   const [editingPrefs, setEditingPrefs] = useState(false);
   const [tour, setTour] = useState<Listing | null>(null);
+  const [boosting, setBoosting] = useState<Listing | null>(null);
+  const payConfig = usePayConfig();
   const [closing, setClosing] = useState<Listing | null>(null);
   const [questions, setQuestions] = useState<ListingQuestion[]>([]);
   const [chat, setChat] = useState<Listing | null>(null);
@@ -51,9 +55,10 @@ export default function Search() {
   const uid = profile!.id;
   const { shown, hidden } = useMemo(() => {
     const all = filterListings(isDemo ? DEMO_LISTINGS : items ?? [], filter).map((l) => ({ l, score: l.publisher_id === uid ? null : matchScore(l, prefs) }));
-    // המודעות שלי תמיד מוצגות; השאר ממוינות לפי ציון (sort יציב, אז בלי ציון נשאר סדר הפרסום)
+    // המודעות שלי תמיד מוצגות. מוקפצות ראשונות, ואחריהן לפי ציון (sort יציב, אז בלי ציון נשאר סדר הפרסום).
+    // גם מודעה מוקפצת חייבת לעמוד בתנאי החובה
     const ok = all.filter(({ l }) => l.publisher_id === uid || passesHard(l, prefs));
-    return { shown: ok.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), hidden: all.length - ok.length };
+    return { shown: ok.sort((a, b) => Number(b.l.is_premium ?? false) - Number(a.l.is_premium ?? false) || (b.score ?? -1) - (a.score ?? -1)), hidden: all.length - ok.length };
   }, [isDemo, items, filter, prefs, uid]);
   const set = (patch: Partial<ListingFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
@@ -68,7 +73,7 @@ export default function Search() {
     <>
       <div className="flex items-center justify-between">
         <h1 className="h1">חיפוש דירה</h1>
-        <button className="btn-primary" onClick={() => setAdding(true)}>+ פרסום מודעה</button>
+        {profile!.role !== 'seeker' && <button className="btn-primary" onClick={() => setAdding(true)}>+ פרסום מודעה</button>}
       </div>
 
       <div className="card grid grid-cols-2 gap-3">
@@ -104,6 +109,7 @@ export default function Search() {
         <div key={l.id} className="card space-y-2">
           <div className="flex justify-between items-start gap-3">
             <div>
+              {l.is_premium && !l.closed_at && <span className="chip bg-amber-100 text-amber-800">⬆️ מודעה ממומנת</span>}
               <div className="font-semibold">{l.city} · {l.rooms} חדרים</div>
               <div className="text-sm text-slate-500">
                 {l.entry_date ? `כניסה: ${date(l.entry_date)}` : 'כניסה גמישה'} · פורסם {date(l.created_at)}
@@ -140,6 +146,9 @@ export default function Search() {
                   <button className="btn-primary" onClick={() => setClosing(l)}>🤝 סגירת עסקה</button>
                 </div>
               )}
+              {!l.closed_at && !l.is_premium && payConfig?.mode && (
+                <button className="btn-ghost w-full" onClick={() => setBoosting(l)}>⬆️ הקפצה לראש החיפוש · {ils(payConfig.boost_price)}</button>
+              )}
               <button className="text-sm text-red-600" onClick={() => remove(l)}>מחיקת המודעה שלי</button>
             </>
           ) : (
@@ -152,6 +161,10 @@ export default function Search() {
 
       {tour && <Tour listing={tour} editable={tour.publisher_id === uid} onClose={() => { setTour(null); load(); }} />}
       {chat && <ListingChat listing={chat} isDemo={isDemo} questions={questions.filter((x) => x.listing_id === chat.id)} onSent={loadQuestions} onClose={() => setChat(null)} />}
+      {boosting && payConfig && (
+        <PayModal title="הקפצת מודעה" amount={payConfig.boost_price} what="תשלום חד-פעמי. המודעה תופיע ראשונה, עם סימון ״ממומנת״, עד שתיסגר עסקה" pay={() => buyBoost(boosting.id)}
+          onClose={() => setBoosting(null)} onDone={() => { setBoosting(null); load(); }} />
+      )}
       {closing && <DealForm listing={closing} onClose={() => setClosing(null)} onDone={() => { setClosing(null); load(); }} />}
       {editingPrefs && <PrefsForm initial={prefs} onClose={() => setEditingPrefs(false)} onSaved={(p) => { setPrefs(p); setEditingPrefs(false); }} />}
       {adding && <ListingForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
@@ -193,6 +206,18 @@ function DealForm({ listing, onClose, onDone }: { listing: Listing; onClose: () 
 function PrefsForm({ initial, onClose, onSaved }: { initial: SearchPrefs; onClose: () => void; onSaved: (p: SearchPrefs) => void }) {
   const [p, setP] = useState(initial);
   const [error, setError] = useState('');
+  const [text, setText] = useState('');
+  const [ai, setAi] = useState<'idle' | 'busy' | 'done'>('idle');
+
+  // הסוכן רק ממלא את הטופס; נשמר רק בלחיצה על שמירה
+  async function describe() {
+    if (!text.trim()) return;
+    setAi('busy');
+    setError('');
+    const r = await request<{ prefs: SearchPrefs }>('/api/agent/listing/preferences', { method: 'POST', body: JSON.stringify({ text }) });
+    if (r.error) setError(r.error.message); else setP(r.data.prefs);
+    setAi(r.error ? 'idle' : 'done');
+  }
   const set = (patch: Partial<SearchPrefs>) => setP((v) => ({ ...v, ...patch }));
   const num = (v: string) => (v ? Number(v) : null);
 
@@ -209,6 +234,12 @@ function PrefsForm({ initial, onClose, onSaved }: { initial: SearchPrefs; onClos
   return (
     <Modal title="העדפות חיפוש" onClose={onClose}>
       <form onSubmit={submit} className="space-y-3">
+        <div className="rounded-xl bg-violet-50 p-3 space-y-2">
+          <label className="block"><span className="label">ספרו במילים שלכם מה אתם מחפשים</span>
+            <textarea className="input" rows={2} maxLength={1000} value={text} onChange={(e) => setText(e.target.value)} placeholder="חדר בחיפה עד 2,500, כניסה במרץ, יש לי חתול" /></label>
+          <button type="button" className="btn-ghost w-full" disabled={ai === 'busy' || !text.trim()} onClick={describe}>{ai === 'busy' ? 'רגע…' : '✨ מילוי אוטומטי'}</button>
+          <p className="text-xs text-slate-500" role="status">{ai === 'done' ? 'מילאנו לפי מה שכתבת. כדאי לבדוק ולשמור.' : 'התיאור נשלח לשירות AI (Claude).'}</p>
+        </div>
         <b>משפיע על ציון ההתאמה</b>
         <div className="grid grid-cols-2 gap-3">
           <label><span className="label">עיר</span><input className="input" maxLength={80} value={p.city} onChange={(e) => set({ city: e.target.value })} /></label>
@@ -221,7 +252,7 @@ function PrefsForm({ initial, onClose, onSaved }: { initial: SearchPrefs; onClos
         <Check label="ללא עישון" checked={p.noSmoking} onChange={(noSmoking) => set({ noSmoking })} />
         <Check label="מותר חיות מחמד" checked={p.pets} onChange={(pets) => set({ pets })} />
         <Check label="יש חניה" checked={p.parking} onChange={(parking) => set({ parking })} />
-        <p className="text-xs text-slate-500">ההעדפות פרטיות: השותפים והמשכיר לא רואים אותן.</p>
+        <p className="text-xs text-slate-500">ההעדפות פרטיות: השותפים והמשכיר לא רואים אותן. כשתתפרסם דירה מתאימה תקבלו התראה.</p>
         {error && <p className="text-sm text-red-600">{error}</p>}
         <button className="btn-primary w-full">שמירה והצגת התאמות</button>
       </form>

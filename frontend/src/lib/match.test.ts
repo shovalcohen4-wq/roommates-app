@@ -10,6 +10,9 @@ describe('matchScore', () => {
   it('gives 100 when everything fits', () =>
     expect(matchScore(l, p({ city: 'תל אביב', budget: 5000, rooms: 3, entry: '2027-01-01' }))).toBe(100));
   it('drops as the price passes the budget', () => expect(matchScore(l, p({ budget: 4000 }))).toBe(38));
+  // אותו מקרה נבדק מול חישוב ה-SQL ב-backend/test/prd.test.ts
+  it('matches the SQL score used for alerts', () =>
+    expect(matchScore({ ...l, city: 'חיפה 1', price: 4400, entry_date: '2027-03-11' }, p({ city: 'חיפה', budget: 4000, rooms: 3, entry: '2027-03-01' }))).toBe(83));
   it('treats a flexible entry date as a full match', () =>
     expect(matchScore({ ...l, entry_date: null }, p({ entry: '2027-06-01' }))).toBe(100));
 });
