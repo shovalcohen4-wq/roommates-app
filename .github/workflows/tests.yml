@@ -1,0 +1,59 @@
+# בדיקות אוטומטיות בכל PR ובכל עדכון של dev ו-main.
+# לא משתמש בסודות ולא נוגע במסדי הנתונים בענן: המסד נוצר לריצה ונמחק בסופה.
+name: בדיקות
+
+on:
+  pull_request:
+  push:
+    branches: [dev, main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  frontend:
+    name: ממשק
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: frontend } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 20, cache: npm, cache-dependency-path: frontend/package-lock.json }
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+
+  backend:
+    name: שרת ומסד נתונים
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:18
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: test }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U postgres" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      # ערכים לבדיקה בלבד, למסד הזמני של הריצה
+      MIGRATION_DATABASE_URL: postgres://postgres:postgres@localhost:5432/test
+      APP_RW_PASSWORD: onlyForTheTemporaryTestDatabase
+      DATABASE_URL: postgres://app_rw:onlyForTheTemporaryTestDatabase@localhost:5432/test
+      DATABASE_URL_UNPOOLED: postgres://app_rw:onlyForTheTemporaryTestDatabase@localhost:5432/test
+      JWT_SECRET: only-for-the-temporary-test-server-0123456789
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with: { node-version: 20, cache: npm, cache-dependency-path: backend/package-lock.json }
+      - run: npm ci
+      - run: npm run build
+      # כל המיגרציות על מסד ריק, באותה פקודה שרצה בפריסה
+      - run: npm run migrate
+      - run: npm test
