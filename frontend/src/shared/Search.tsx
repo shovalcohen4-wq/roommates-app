@@ -5,6 +5,9 @@ import Modal from '../components/Modal';
 import { date, errMsg, ils, todayISO } from '../lib/format';
 import { EMPTY_FILTER, filterListings, type ListingFilter } from '../lib/listings';
 import { DEMO_ENABLED, DEMO_LISTINGS } from '../lib/demoListings';
+import { EMPTY_PREFS, matchScore, passesHard, type SearchPrefs } from '../lib/match';
+import { celebrate } from '../lib/celebrate';
+import Tour from './Tour';
 import type { Listing } from '../lib/types';
 
 const TYPE_LABEL: Record<Listing['publisher_type'], string> = {
@@ -17,6 +20,10 @@ export default function Search() {
   const [items, setItems] = useState<Listing[] | null>(null);
   const [filter, setFilter] = useState<ListingFilter>(EMPTY_FILTER);
   const [adding, setAdding] = useState(false);
+  const [prefs, setPrefs] = useState<SearchPrefs>(EMPTY_PREFS);
+  const [editingPrefs, setEditingPrefs] = useState(false);
+  const [tour, setTour] = useState<Listing | null>(null);
+  const [closing, setClosing] = useState<Listing | null>(null);
   const [error, setError] = useState('');
 
   const load = useCallback(async () => {
@@ -25,10 +32,19 @@ export default function Search() {
     setItems((data ?? []) as Listing[]);
   }, []);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    db.from('search_preferences').select('prefs').maybeSingle()
+      .then(({ data }) => data && setPrefs({ ...EMPTY_PREFS, ...data.prefs }));
+  }, []);
 
   const isDemo = DEMO_ENABLED && !error && items?.length === 0;
-  const all = useMemo(() => (isDemo ? DEMO_LISTINGS : items ?? []), [isDemo, items]);
-  const shown = useMemo(() => filterListings(all, filter), [all, filter]);
+  const uid = profile!.id;
+  const { shown, hidden } = useMemo(() => {
+    const all = filterListings(isDemo ? DEMO_LISTINGS : items ?? [], filter).map((l) => ({ l, score: l.publisher_id === uid ? null : matchScore(l, prefs) }));
+    // המודעות שלי תמיד מוצגות; השאר ממוינות לפי ציון (sort יציב, אז בלי ציון נשאר סדר הפרסום)
+    const ok = all.filter(({ l }) => l.publisher_id === uid || passesHard(l, prefs));
+    return { shown: ok.sort((a, b) => (b.score ?? -1) - (a.score ?? -1)), hidden: all.length - ok.length };
+  }, [isDemo, items, filter, prefs, uid]);
   const set = (patch: Partial<ListingFilter>) => setFilter((f) => ({ ...f, ...patch }));
 
   async function remove(l: Listing) {
@@ -60,10 +76,13 @@ export default function Search() {
           <input className="input" type="number" min="1" step="0.5" value={filter.minRooms} onChange={(e) => set({ minRooms: e.target.value })} /></label>
       </div>
 
+      <button className="btn-ghost w-full" onClick={() => setEditingPrefs(true)}>🎯 העדפות וציון התאמה</button>
+      {hidden > 0 && <p className="text-sm text-slate-500">{hidden === 1 ? 'מודעה אחת הוסתרה' : `${hidden} מודעות הוסתרו`} לפי תנאי החובה שלך.</p>}
+
       {error && <p className="text-sm text-red-600">{error}</p>}
       {items && !error && shown.length === 0 && (
         <div className="card text-center text-slate-400">
-          {all.length === 0 ? 'עדיין לא פורסמו מודעות' : 'אין מודעות שמתאימות לסינון'}
+          {items.length === 0 && !isDemo ? 'עדיין לא פורסמו מודעות' : 'אין מודעות שמתאימות לסינון'}
         </div>
       )}
 
@@ -71,7 +90,7 @@ export default function Search() {
         <p className="text-sm text-slate-500">אלה מודעות לדוגמה. הן ייעלמו כשתפורסם מודעה אמיתית.</p>
       )}
 
-      {shown.map((l) => (
+      {shown.map(({ l, score }) => (
         <div key={l.id} className="card space-y-2">
           <div className="flex justify-between items-start gap-3">
             <div>
@@ -83,13 +102,34 @@ export default function Search() {
             <div className="text-left shrink-0">
               <div className="font-bold text-brand-600">{ils(l.price)}</div>
               <span className="chip bg-brand-50 text-brand-700">{TYPE_LABEL[l.publisher_type]}</span>
+              {score !== null && <div className="text-sm font-semibold text-emerald-700">{score}% התאמה</div>}
             </div>
           </div>
           {l.description && <p className="text-sm whitespace-pre-wrap break-words">{l.description}</p>}
+          <div className="flex flex-wrap gap-1">
+            <span className="chip bg-slate-100">{l.smoking ? 'מותר לעשן' : 'ללא עישון'}</span>
+            {l.pets && <span className="chip bg-slate-100">חיות מחמד</span>}
+            {l.parking && <span className="chip bg-slate-100">חניה</span>}
+          </div>
+          {l.publisher_id !== uid && l.tour_rooms > 0 && (
+            <button className="btn-ghost w-full" onClick={() => setTour(l)}>🏠 סיור וירטואלי · {l.tour_rooms === 1 ? 'חדר אחד' : `${l.tour_rooms} חדרים`}</button>
+          )}
           {isDemo ? (
             <span className="chip bg-brand-50 text-brand-700">מודעה לדוגמה</span>
-          ) : l.publisher_id === profile!.id ? (
-            <button className="text-sm text-red-600" onClick={() => remove(l)}>מחיקת המודעה שלי</button>
+          ) : l.publisher_id === uid ? (
+            <>
+              {l.closed_at ? (
+                <p className="rounded-xl bg-emerald-100 text-emerald-700 p-2 text-sm">
+                  🎉 נסגרה עסקה עם {l.closed_name}{l.closed_start && ` · כניסה ${date(l.closed_start)}`}. המודעה כבר לא מוצגת לאחרים.
+                </p>
+              ) : (
+                <div className="grid grid-cols-2 gap-2">
+                  <button className="btn-ghost" onClick={() => setTour(l)}>🏠 {l.tour_rooms ? 'עריכת הסיור' : 'יצירת סיור'}</button>
+                  <button className="btn-primary" onClick={() => setClosing(l)}>🤝 סגירת עסקה</button>
+                </div>
+              )}
+              <button className="text-sm text-red-600" onClick={() => remove(l)}>מחיקת המודעה שלי</button>
+            </>
           ) : (
             <a className="btn-ghost w-full" href={`tel:${l.contact_phone.replace(/[ -]/g, '')}`}>
               📞 {l.contact_name} · <span dir="ltr">{l.contact_phone}</span>
@@ -98,14 +138,91 @@ export default function Search() {
         </div>
       ))}
 
+      {tour && <Tour listing={tour} editable={tour.publisher_id === uid} onClose={() => { setTour(null); load(); }} />}
+      {closing && <DealForm listing={closing} onClose={() => setClosing(null)} onDone={() => { setClosing(null); load(); }} />}
+      {editingPrefs && <PrefsForm initial={prefs} onClose={() => setEditingPrefs(false)} onSaved={(p) => { setPrefs(p); setEditingPrefs(false); }} />}
       {adding && <ListingForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
     </>
   );
 }
 
+function DealForm({ listing, onClose, onDone }: { listing: Listing; onClose: () => void; onDone: () => void }) {
+  const [name, setName] = useState('');
+  const [start, setStart] = useState(listing.entry_date ?? todayISO());
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    const { error } = await db.rpc('close_deal', { p_listing: listing.id, p_name: name, p_start: start || null });
+    setBusy(false);
+    if (error) return setError(errMsg(error));
+    celebrate(`${name.trim()} · ${listing.city}`);
+    onDone();
+  }
+
+  return (
+    <Modal title="סגירת עסקה" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <p className="text-sm text-slate-500">{listing.city} · {ils(listing.price)} לחודש. אחרי הסגירה המודעה תוסתר מהאחרים.</p>
+        <label className="block"><span className="label">שם השוכר/ת החדש/ה</span>
+          <input className="input" required maxLength={80} value={name} onChange={(e) => setName(e.target.value)} /></label>
+        <label className="block"><span className="label">תאריך כניסה</span>
+          <input className="input" type="date" value={start} onChange={(e) => setStart(e.target.value)} /></label>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <button className="btn-primary w-full" disabled={busy}>חתמנו! 🎉</button>
+      </form>
+    </Modal>
+  );
+}
+
+function PrefsForm({ initial, onClose, onSaved }: { initial: SearchPrefs; onClose: () => void; onSaved: (p: SearchPrefs) => void }) {
+  const [p, setP] = useState(initial);
+  const [error, setError] = useState('');
+  const set = (patch: Partial<SearchPrefs>) => setP((v) => ({ ...v, ...patch }));
+  const num = (v: string) => (v ? Number(v) : null);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    const prefs = { ...p };
+    const { data: me } = await db.from('search_preferences').select('user_id').maybeSingle();
+    const { error } = me
+      ? await db.from('search_preferences').update({ prefs }).eq('user_id', me.user_id)
+      : await db.from('search_preferences').insert({ prefs });
+    if (error) setError(errMsg(error)); else onSaved(p);
+  }
+
+  return (
+    <Modal title="העדפות חיפוש" onClose={onClose}>
+      <form onSubmit={submit} className="space-y-3">
+        <b>משפיע על ציון ההתאמה</b>
+        <div className="grid grid-cols-2 gap-3">
+          <label><span className="label">עיר</span><input className="input" maxLength={80} value={p.city} onChange={(e) => set({ city: e.target.value })} /></label>
+          <label><span className="label">תקציב חודשי (₪)</span><input className="input" type="number" min="1" value={p.budget ?? ''} onChange={(e) => set({ budget: num(e.target.value) })} /></label>
+          <label><span className="label">חדרים לפחות</span><input className="input" type="number" min="1" step="0.5" value={p.rooms ?? ''} onChange={(e) => set({ rooms: num(e.target.value) })} /></label>
+          <label><span className="label">תאריך כניסה</span><input className="input" type="date" value={p.entry} onChange={(e) => set({ entry: e.target.value })} /></label>
+        </div>
+        <b className="block">תנאי חובה</b>
+        <p className="text-xs text-slate-500">מודעות שלא עומדות בתנאים האלה לא יוצגו.</p>
+        <Check label="ללא עישון" checked={p.noSmoking} onChange={(noSmoking) => set({ noSmoking })} />
+        <Check label="מותר חיות מחמד" checked={p.pets} onChange={(pets) => set({ pets })} />
+        <Check label="יש חניה" checked={p.parking} onChange={(parking) => set({ parking })} />
+        <p className="text-xs text-slate-500">ההעדפות פרטיות: השותפים והמשכיר לא רואים אותן.</p>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+        <button className="btn-primary w-full">שמירה והצגת התאמות</button>
+      </form>
+    </Modal>
+  );
+}
+
+const Check = ({ label, checked, onChange }: { label: string; checked: boolean; onChange: (v: boolean) => void }) => (
+  <label className="flex items-center gap-2"><input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} /> {label}</label>
+);
+
 function ListingForm({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const { profile } = useAuth();
-  const [f, setF] = useState({ city: '', rooms: '', price: '', entry_date: '', description: '', contact_phone: profile!.phone ?? '' });
+  const [f, setF] = useState({ city: '', rooms: '', price: '', entry_date: '', description: '', contact_phone: profile!.phone ?? '', smoking: false, pets: false, parking: false });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const isLandlord = profile!.role === 'landlord';
@@ -118,6 +235,7 @@ function ListingForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
     const { error } = await db.from('listings').insert({
       city: f.city.trim(), rooms: Number(f.rooms), price: Number(f.price),
       entry_date: f.entry_date || null, description: f.description.trim(), contact_phone: f.contact_phone.trim(),
+      smoking: f.smoking, pets: f.pets, parking: f.parking,
     });
     setBusy(false);
     if (error) setError(errMsg(error)); else onSaved();
@@ -136,6 +254,11 @@ function ListingForm({ onClose, onSaved }: { onClose: () => void; onSaved: () =>
         </div>
         <label className="block"><span className="label">תאריך כניסה (לא חובה)</span>
           <input className="input" type="date" min={todayISO()} value={f.entry_date} onChange={(e) => set({ entry_date: e.target.value })} /></label>
+        <div className="flex flex-wrap gap-4">
+          <Check label="מותר לעשן" checked={f.smoking} onChange={(smoking) => set({ smoking })} />
+          <Check label="חיות מחמד" checked={f.pets} onChange={(pets) => set({ pets })} />
+          <Check label="חניה" checked={f.parking} onChange={(parking) => set({ parking })} />
+        </div>
         <label className="block"><span className="label">תיאור</span>
           <textarea className="input" rows={3} maxLength={1000} value={f.description} onChange={(e) => set({ description: e.target.value })} /></label>
         <label className="block"><span className="label">טלפון ליצירת קשר</span>

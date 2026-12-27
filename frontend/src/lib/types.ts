@@ -92,6 +92,13 @@ export interface Listing {
   description: string;
   contact_name: string;
   contact_phone: string;
+  smoking: boolean;
+  pets: boolean;
+  parking: boolean;
+  closed_at: string | null;
+  closed_name: string | null;
+  closed_start: string | null;
+  tour_rooms: number;
   created_at: string;
 }
 

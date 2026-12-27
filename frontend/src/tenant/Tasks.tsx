@@ -6,6 +6,7 @@ import { useApartment } from '../apartment/ApartmentProvider';
 import { date, errMsg, todayISO } from '../lib/format';
 import type { Task } from '../lib/types';
 import Modal from '../components/Modal';
+import ApartmentMeter from './ApartmentMeter';
 
 const RECUR = { none: 'חד-פעמי', daily: 'כל יום', weekly: 'כל שבוע' };
 
@@ -30,7 +31,9 @@ export default function Tasks() {
   }, [load, apartment]);
 
   async function toggle(t: Task) {
-    const { error } = await db.from('tasks').update({ status: t.status === 'done' ? 'pending' : 'done' }).eq('id', t.id);
+    // משימה פתוחה לבחירה נרשמת על מי שביצע אותה, כדי שתיספר לו במד הדירה
+    const patch = t.status === 'done' ? { status: 'pending' } : { status: 'done', assigned_to: t.assigned_to ?? profile!.id };
+    const { error } = await db.from('tasks').update(patch).eq('id', t.id);
     if (error) setError(errMsg(error));
     load();
   }
@@ -77,6 +80,8 @@ export default function Tasks() {
           {' '}תזכורת נשלחת בבוקר, ושוב בערב אם המשימה לא סומנה.
         </p>
       </div>
+
+      <ApartmentMeter tasks={tasks} />
 
       {error && <p className="text-sm text-red-600">{error}</p>}
 

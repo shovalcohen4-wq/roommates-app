@@ -2,7 +2,7 @@
 
 Roommates apartment-management app (final-year project). Hebrew RTL UI. Two roles: tenant and landlord. Apartment search (`/search`, table `listings`) is a feature inside both accounts, not a role.
 
-The clickable prototype (`index.html` in the root, demo data, Neon Auth login) is separate from the app and is the reference for features not ported yet: accessibility menu, apartment meter, virtual tour, closing a deal, match score.
+The clickable prototype (`index.html` in the root, demo data, Neon Auth login) is separate from the app and is the reference for features not ported yet: the listing chat agent and the tour map with doorways inside 360° images.
 
 ## Commands
 Two folders, each with its own `package.json`:
@@ -23,11 +23,13 @@ Branches: `main` = stable, `dev` = development. Remote: GitHub `shovalcohen4-wq/
   - `src/auth/AuthProvider.tsx` — session + `profiles` row (`useAuth`)
   - `src/apartment/ApartmentProvider.tsx` — current apartment, members, landlord, `nameOf()` (`useApartment`)
 - Routing in `src/App.tsx`: same paths for both roles; components switch on `profile.role`. Landlord-only: `/rent`. Tenant-only: `/expenses`, `/tasks`.
-- Backend (`backend/src`, Express 5): business logic still lives in SQL (`backend/migrations/`): triggers + `security definer` functions. The frontend client `frontend/src/lib/api.ts` (`db.from(...).select().eq()`, `db.rpc()`) posts to a generic `/api/db/query` endpoint (`backend/src/data.ts`) limited to known tables, plus RPCs `create_apartment`, `join_apartment`, `close_period`.
+- Backend (`backend/src`, Express 5): business logic still lives in SQL (`backend/migrations/`): triggers + `security definer` functions. The frontend client `frontend/src/lib/api.ts` (`db.from(...).select().eq()`, `db.rpc()`) posts to a generic `/api/db/query` endpoint (`backend/src/data.ts`) limited to known tables, plus RPCs `create_apartment`, `join_apartment`, `close_period`, `close_deal`.
 - **How RLS works without Supabase:** `withUser()` in `backend/src/db.ts` runs every request in a transaction with `set local role authenticated` and `app.user_id`; `auth.uid()` (migration 000) reads that setting, so all policies apply. The login role `app_rw` is not a table owner. Never query user data through `sys()`/`pool` directly.
 - Auth: own `auth.users` table, bcrypt + JWT (`backend/src/auth.ts`); a trigger creates `profiles`.
 - Live updates: triggers `pg_notify('changes', {t, a, c})` → `backend/src/live.ts` SSE (`/api/live`), which sends internal tables only to members → `frontend/src/lib/live.ts` `subscribe(table, apartmentId, reload)`.
 - Scheduled jobs (monthly close, task reminders): `node-cron` in `backend/src/index.ts` (Asia/Jerusalem).
+- Virtual tour: table `tour_rooms` (JPEG only, re-encoded in the browser by `frontend/src/lib/tour.ts`), routes in `backend/src/tours.ts`. Closing a deal: RPC `close_deal`; a closed listing is visible only to its publisher. Search preferences live in `search_preferences`, not `profiles`, because roommates and the landlord can read profiles.
+- Apartment meter: computed client-side from done tasks (`frontend/src/lib/meter.ts`). Accessibility menu: `src/components/A11yMenu.tsx` toggles `a11y-*` classes on `<html>`; styles in `index.css`.
 - AI agent: `backend/src/agent.ts` (`/api/agent`). Returns an expense *proposal*; the client shows `ExpenseForm` in confirm mode and only then inserts. Without `ANTHROPIC_API_KEY` it returns 503 and `frontend/src/lib/expenseIntent.ts` is the local fallback.
 
 ## Rules that must hold
