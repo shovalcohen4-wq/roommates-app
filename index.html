@@ -142,6 +142,7 @@ nav.bottom svg{width:22px;height:22px}
 .toast b{display:block;font-size:calc(12px * var(--fs,1));opacity:.7;font-weight:500}
 @keyframes tin{from{opacity:0;transform:translateY(-8px)}to{opacity:1}}
 /* auth */
+.auth-err{color:var(--danger);font-size:calc(13px * var(--fs,1));margin:8px 0 0;min-height:1em}
 .hero{padding:40px 8px 20px;text-align:center}
 .hero .logo{width:64px;height:64px;border-radius:20px;background:var(--brand);display:inline-grid;place-items:center;color:#fff;margin-bottom:12px}
 .role-card{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:right;background:#fff;border:2px solid transparent;border-radius:var(--radius);padding:16px;margin-bottom:12px;cursor:pointer;box-shadow:var(--shadow)}
@@ -404,6 +405,33 @@ function seed() {
   };
 }
 
+/* ---------- Neon Auth (email + password) ---------- */
+// Public endpoint of the Neon Auth service (no secret). Serve the page from http://localhost, not file://.
+const AUTH_URL = 'https://ep-misty-butterfly-bgt0o5y4.neonauth.c-9.eu-central-1.aws.neon.tech/neondb/auth';
+let authMode = 'login', authBusy = false, authError = '';
+const AUTH_ERRORS = {
+  INVALID_EMAIL_OR_PASSWORD: 'אימייל או סיסמה שגויים.',
+  USER_ALREADY_EXISTS: 'כבר קיים משתמש עם האימייל הזה. נסו להתחבר.',
+  USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: 'כבר קיים משתמש עם האימייל הזה. נסו להתחבר.',
+  PASSWORD_TOO_SHORT: 'הסיסמה קצרה מדי (לפחות 8 תווים).',
+  INVALID_EMAIL: 'כתובת האימייל אינה תקינה.',
+  MISSING_OR_NULL_ORIGIN: 'יש לפתוח את האפליקציה דרך כתובת localhost ולא כקובץ.',
+  INVALID_ORIGIN: 'הכתובת הזו אינה מורשית להתחברות.',
+};
+async function authApi(path, body) {
+  let res;
+  try {
+    res = await fetch(AUTH_URL + path, {
+      method: body === undefined ? 'GET' : 'POST', credentials: 'include',
+      headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    });
+  } catch (e) { throw { message: location.protocol === 'file:' ? 'יש לפתוח את האפליקציה דרך localhost ולא כקובץ.' : 'אין חיבור לשרת ההזדהות.' }; }
+  let data = null; try { data = await res.json(); } catch (e) { /* empty body */ }
+  if (!res.ok) throw { message: AUTH_ERRORS[data && data.code] || (data && data.message) || 'משהו השתבש, נסו שוב.' };
+  return data;
+}
+
 function load() { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return s; } catch (e) {} return seed(); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage full or blocked: keep working in memory */ } }
 let state = load();
@@ -625,7 +653,7 @@ function passesHard(l, p) {
 }
 function feed() {
   const p = state.prefs, shown = [], hidden = [];
-  state.listings.filter(l => !l.closed).forEach(l => { const fail = passesHard(l, p); if (fail.length) hidden.push({ l, fail }); else shown.push({ l, s: scoreListing(l, p) }); });
+  state.listings.filter(l => !l.closed && !(state.session.role === 'tenant' && l.apartment_id === apt().apartment_id)).forEach(l => { const fail = passesHard(l, p); if (fail.length) hidden.push({ l, fail }); else shown.push({ l, s: scoreListing(l, p) }); });
   shown.sort((a, b) => (b.l.premium - a.l.premium) || (b.s.total - a.s.total));
   return { shown, hidden };
 }
@@ -682,7 +710,7 @@ function pushMsg(channel, sender_id, content, extra = {}) {
 
 /* ---------- views ---------- */
 const TABS = {
-  tenant: [['expenses', 'הוצאות', 'wallet'], ['tasks', 'משימות', 'check'], ['issues', 'תקלות', 'tool'], ['chat', 'צ׳אט', 'chat'], ['home', 'הדירה', 'home']],
+  tenant: [['expenses', 'הוצאות', 'wallet'], ['tasks', 'משימות', 'check'], ['issues', 'תקלות', 'tool'], ['chat', 'צ׳אט', 'chat'], ['home', 'הדירה', 'home'], ['search', 'חיפוש דירות', 'search']],
   landlord: [['rent', 'שכירות', 'cash'], ['issues', 'תקלות', 'tool'], ['bills', 'חשבונות', 'file'], ['chat', 'צ׳אט', 'chat'], ['contract', 'חוזה', 'key']],
   seeker: [['prefs', 'העדפות', 'sliders'], ['feed', 'פיד דירות', 'search'], ['chat', 'צ׳אט', 'chat']],
 };
@@ -702,7 +730,12 @@ function header() {
     </div>` : ''}
   </header>`;
 }
+// Tenants browse listings through their own routes ('chat' is taken by the apartment chat).
+const SEARCH_PATHS = { seeker: { feed: 'seeker/feed', prefs: 'seeker/prefs', chat: 'seeker/chat', tour: 'seeker/tour' }, tenant: { feed: 'tenant/search', prefs: 'tenant/prefs', chat: 'tenant/ask', tour: 'tenant/visit' } };
+const searchPaths = () => SEARCH_PATHS[state.session.role] || SEARCH_PATHS.seeker;
+const isSearching = () => state.session.role === 'seeker' || /^tenant\/(search|prefs|ask|visit)\b/.test(route);
 function nav(role, tab) {
+  if (role === 'tenant' && ['prefs', 'ask', 'visit'].includes(tab)) tab = 'search';
   return `<nav class="bottom">${TABS[role].map(([k, label, ic]) => `<a href="#/${role}/${k}" class="${k === tab ? 'on' : ''}">${icon(ic)}<span>${label}</span></a>`).join('')}</nav>`;
 }
 
@@ -711,12 +744,12 @@ function viewLogin() {
     <div class="hero"><div class="logo">${icon('home', 34)}</div><h2>ניהול דירת שותפים במקום אחד</h2>
     <p class="muted">הוצאות וקיזוזים, תורנויות, תקלות מול המשכיר וחיפוש שותפים.</p></div>
     <form class="card" data-form="login">
-      <div class="seg" role="tablist"><button type="button" class="on">התחברות</button><button type="button" data-act="noop">הרשמה</button></div>
-      <label class="f" for="lname">שם</label><input id="lname" name="name" type="text" placeholder="השם שלכם" autocomplete="off">
-      <label class="f" for="lmail">אימייל</label><input id="lmail" name="email" type="email" placeholder="name@example.com" autocomplete="off">
-      <label class="f" for="lpass">סיסמה</label><input id="lpass" name="pass" type="password" placeholder="••••••" autocomplete="off">
-      <button class="btn block" style="margin-top:14px">כניסה</button>
-      <p class="small muted" style="margin:10px 0 0">באב-טיפוס כל פרט נכנס. שום מידע לא נשלח לשרת.</p>
+      <div class="seg" role="tablist"><button type="button" role="tab" aria-selected="${authMode === 'login'}" class="${authMode === 'login' ? 'on' : ''}" data-act="authMode" data-mode="login">התחברות</button><button type="button" role="tab" aria-selected="${authMode === 'signup'}" class="${authMode === 'signup' ? 'on' : ''}" data-act="authMode" data-mode="signup">הרשמה</button></div>
+      ${authMode === 'signup' ? `<label class="f" for="lname">שם</label><input id="lname" name="name" type="text" placeholder="השם שלכם" autocomplete="name" required>` : ''}
+      <label class="f" for="lmail">אימייל</label><input id="lmail" name="email" type="email" placeholder="name@example.com" autocomplete="email" required>
+      <label class="f" for="lpass">סיסמה</label><input id="lpass" name="pass" type="password" placeholder="לפחות 8 תווים" minlength="8" autocomplete="${authMode === 'signup' ? 'new-password' : 'current-password'}" required>
+      <p class="auth-err" role="alert">${esc(authError)}</p>
+      <button class="btn block" style="margin-top:8px" ${authBusy ? 'disabled' : ''}>${authBusy ? 'רגע...' : authMode === 'signup' ? 'יצירת חשבון' : 'כניסה'}</button>
     </form>
   </main>`;
 }
@@ -981,7 +1014,7 @@ function viewSeekerPrefs() {
 }
 function viewSeekerFeed() {
   const { shown, hidden } = feed();
-  return `<main><div class="spread"><h2>פיד דירות</h2><a class="btn ghost sm" href="#/seeker/prefs" style="text-decoration:none">עריכת העדפות</a></div>
+  return `<main><div class="spread"><h2>פיד דירות</h2><a class="btn ghost sm" href="#/${searchPaths().prefs}" style="text-decoration:none">עריכת העדפות</a></div>
     <p class="small muted" style="margin-top:-6px">ממוין לפי ציון התאמה. ${hidden.length} מודעות סוננו לפי תנאי הסף.</p>
     ${shown.map(({ l, s }) => `<div class="card listing">
       <div class="spread"><div class="grow">${l.premium ? '<span class="pill warn">מקודם</span> ' : ''}<span class="pill gray">${l.publisher_type === 'Landlord' ? 'דירה שלמה · משכיר' : 'חדר · שוכרים מחפשים שותף'}</span>
@@ -990,8 +1023,8 @@ function viewSeekerFeed() {
       <div class="bar"><i style="width:${s.total}%"></i></div>
       <div class="tags"><span class="pill ${s.priceS === 100 ? 'ok' : 'warn'}">מחיר ${money(l.price)}${s.priceS < 100 ? ' · מעל התקציב' : ''}</span><span class="pill ${s.dateS >= 80 ? 'ok' : 'warn'}">תאריך ${s.dateS}%</span><span class="pill ${s.areaS === 100 ? 'ok' : 'gray'}">אזור ${s.areaS}%</span></div>
       <div class="tags">${l.hard_constraints_json.smoking ? '<span class="pill gray">מותר עישון</span>' : '<span class="pill gray">ללא מעשנים</span>'}${l.hard_constraints_json.pets ? '<span class="pill gray">חיות מחמד</span>' : ''}${l.hard_constraints_json.parking ? '<span class="pill gray">חניה</span>' : ''}</div>
-      ${state.tours[l.listing_id] && state.tours[l.listing_id].published && state.tours[l.listing_id].rooms.length ? `<a class="btn ghost block" href="#/seeker/tour/${l.listing_id}" style="margin-top:12px">🏠 סיור וירטואלי בדירה · ${countText(state.tours[l.listing_id].rooms.length, 'חדר אחד', 'חדרים')}</a>` : ''}
-      <a class="btn block" href="#/seeker/chat/${l.listing_id}" style="margin-top:8px;text-align:center;text-decoration:none">שאלה לסוכן המודעה</a>
+      ${state.tours[l.listing_id] && state.tours[l.listing_id].published && state.tours[l.listing_id].rooms.length ? `<a class="btn ghost block" href="#/${searchPaths().tour}/${l.listing_id}" style="margin-top:12px">🏠 סיור וירטואלי בדירה · ${countText(state.tours[l.listing_id].rooms.length, 'חדר אחד', 'חדרים')}</a>` : ''}
+      <a class="btn block" href="#/${searchPaths().chat}/${l.listing_id}" style="margin-top:8px;text-align:center;text-decoration:none">שאלה לסוכן המודעה</a>
     </div>`).join('') || '<div class="card muted">אין מודעות שעומדות בכל תנאי הסף. נסו לרכך פילטר קשיח.</div>'}
     ${hidden.length ? `<details class="card"><summary>מודעות שסוננו (${hidden.length})</summary><ul class="list" style="margin-top:6px">${hidden.map(({ l, fail }) => `<li><b>${esc(l.title)}</b><div class="small muted">סיבה: ${fail.join(', ')}</div></li>`).join('')}</ul></details>` : ''}
   </main>`;
@@ -1000,11 +1033,11 @@ function viewSeekerChat(sub) {
   const l = state.listings.find(x => x.listing_id === sub);
   if (!l) {
     const convs = state.listings.filter(x => state.messages.some(m => m.channel === 'listing:' + x.listing_id && m.sender_id === me()));
-    return `<main><h2>שיחות</h2>${convs.length ? convs.map(x => `<a class="card row" href="#/seeker/chat/${x.listing_id}" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.publisher_name)}</span></span>›</a>`).join('') : '<div class="card muted">עוד אין שיחות. בחרו מודעה בפיד ושאלו את הסוכן שלה.</div>'}</main>`;
+    return `<main><h2>שיחות</h2>${convs.length ? convs.map(x => `<a class="card row" href="#/${searchPaths().chat}/${x.listing_id}" style="text-decoration:none;color:inherit"><span class="grow"><b>${esc(x.title)}</b><br><span class="small muted">${esc(x.publisher_name)}</span></span>›</a>`).join('') : '<div class="card muted">עוד אין שיחות. בחרו מודעה בפיד ושאלו את הסוכן שלה.</div>'}</main>`;
   }
   const ch = 'listing:' + l.listing_id;
   if (!state.messages.some(m => m.channel === ch)) pushMsg(ch, 'ai', `שלום! אני סוכן הסינון של "${l.title}". אפשר לשאול על מחיר, תאריך כניסה, שותפים, חיות מחמד ועוד.`);
-  return `<main><a href="#/seeker/feed" class="small" style="color:var(--brand)">→ חזרה לפיד</a><h2 style="margin:4px 0">${esc(l.title)}</h2><p class="small muted" style="margin:0 0 8px">מפרסם: ${esc(l.publisher_name)} · הסוכן עונה רק על מידע שפורסם מראש</p>
+  return `<main><a href="#/${searchPaths().feed}" class="small" style="color:var(--brand)">→ חזרה לפיד</a><h2 style="margin:4px 0">${esc(l.title)}</h2><p class="small muted" style="margin:0 0 8px">מפרסם: ${esc(l.publisher_name)} · הסוכן עונה רק על מידע שפורסם מראש</p>
     ${chatView(ch, { placeholder: 'שאלה על הדירה...', chips: ['כמה עולה?', 'מותר כלב?', 'מי השותפים?', 'אפשר הנחה במחיר?'] })}</main>`;
 }
 
@@ -1208,10 +1241,10 @@ function minimap(t, cur) {
 }
 
 function viewTour(lid) {
-  const role = state.session.role, l = state.listings.find(x => x.listing_id === lid), t = l && state.tours[lid];
-  const back = role === 'seeker' ? ['#/seeker/feed', 'חזרה לפיד'] : [`#/${role}/touredit/${lid}`, 'חזרה לעריכת הסיור'];
+  const role = state.session.role, l = state.listings.find(x => x.listing_id === lid), t = l && state.tours[lid], seeker = isSearching();
+  const back = seeker ? [`#/${searchPaths().feed}`, 'חזרה לפיד'] : [`#/${role}/touredit/${lid}`, 'חזרה לעריכת הסיור'];
   const head = `<a href="${back[0]}" class="small" style="color:var(--brand)">→ ${back[1]}</a>`;
-  if (!t || !t.rooms.length || (role === 'seeker' && !t.published)) return `<main>${head}<div class="card muted" style="margin-top:10px">אין עדיין סיור וירטואלי למודעה הזו.</div></main>`;
+  if (!t || !t.rooms.length || (seeker && !t.published)) return `<main>${head}<div class="card muted" style="margin-top:10px">אין עדיין סיור וירטואלי למודעה הזו.</div></main>`;
   if (TV.lid !== lid) Object.assign(TV, { lid, room: t.rooms[0].id, yaw: 0.5, zoom: 1, frame: 0, hint: true });
   const r = tourRoom(t, TV.room); TV.room = r.id;
   const nPhotos = t.rooms.filter(x => x.kind !== 'walk').length, nVideos = t.rooms.length - nPhotos;
@@ -1219,7 +1252,7 @@ function viewTour(lid) {
   const walk = r.kind === 'walk';
   return `<main>${head}
     <h2 style="margin:4px 0 2px">סיור וירטואלי</h2>
-    <p class="small muted" style="margin:0 0 10px">${esc(l.title)} · נבנה מ־${src} שהעלו ${esc(l.publisher_name)}${t.source === 'demo' ? ' (תמונות הדמה)' : ''}${role !== 'seeker' && !t.published ? ' · <span class="pill warn">טיוטה</span>' : ''}</p>
+    <p class="small muted" style="margin:0 0 10px">${esc(l.title)} · נבנה מ־${src} שהעלו ${esc(l.publisher_name)}${t.source === 'demo' ? ' (תמונות הדמה)' : ''}${!seeker && !t.published ? ' · <span class="pill warn">טיוטה</span>' : ''}</p>
     <div class="tour-stage" id="tstage" tabindex="0" role="application" aria-roledescription="סיור וירטואלי" aria-label="${esc(r.name)}. ${walk ? 'חץ למעלה ולמטה כדי ללכת קדימה ואחורה' : 'חיצים ימינה ושמאלה כדי להסתכל סביב, חץ למעלה כדי לעבור בפתח שמולכם'}">
       <div class="tour-img" id="timg"></div>
       <div id="thot"></div>
@@ -1233,7 +1266,7 @@ function viewTour(lid) {
       </div>
     </div>
     <div class="card" style="margin-top:12px"><div class="spread"><h3 style="margin:0">מפת הדירה</h3><span class="small muted">לחצו על חדר כדי לעבור אליו</span></div>${minimap(t, r)}</div>
-    ${role === 'seeker' ? `<a class="btn block" href="#/seeker/chat/${lid}">יש שאלה? צ׳אט עם סוכן המודעה</a>` : ''}
+    ${seeker ? `<a class="btn block" href="#/${searchPaths().chat}/${lid}">יש שאלה? צ׳אט עם סוכן המודעה</a>` : ''}
     <p class="small muted">ההדמיה נבנית מהתמונות והסרטונים שהמפרסמים העלו: תמונה רחבה הופכת למבט 360° שאפשר לסובב, וסרטון הליכה הופך למעבר שאפשר לנוע בו קדימה ואחורה.</p>
   </main>`;
 }
@@ -1386,6 +1419,7 @@ const VIEWS = {
   'tenant/expenses': viewTenantExpenses, 'tenant/tasks': viewTenantTasks, 'tenant/issues': viewTenantIssues, 'tenant/chat': viewTenantChat, 'tenant/home': viewTenantHome,
   'landlord/rent': viewLandlordRent, 'landlord/issues': viewLandlordIssues, 'landlord/bills': viewLandlordBills, 'landlord/chat': viewLandlordChat, 'landlord/contract': viewLandlordContract,
   'seeker/prefs': viewSeekerPrefs, 'seeker/feed': viewSeekerFeed, 'seeker/chat': viewSeekerChat,
+  'tenant/search': viewSeekerFeed, 'tenant/prefs': viewSeekerPrefs, 'tenant/ask': viewSeekerChat, 'tenant/visit': viewTour,
   'seeker/tour': viewTour, 'tenant/tour': viewTour, 'landlord/tour': viewTour, 'tenant/touredit': viewTourEdit, 'landlord/touredit': viewTourEdit,
 };
 
@@ -1427,6 +1461,7 @@ window.addEventListener('hashchange', () => { route = location.hash.replace(/^#\
 const DEFAULT_USER = { tenant: 't1', landlord: 'l1', seeker: 's1' };
 const ACTIONS = {
   noop() {},
+  authMode(el) { authMode = el.dataset.mode; authError = ''; render(); },
   tourGo(el) { TourViewer.go(el.dataset.to); },
   tourZoom(el) { TourViewer.hideHint(); TourViewer.zoomBy(+el.dataset.d); },
   tourStep(el) { TourViewer.step(+el.dataset.d * 2); },
@@ -1494,7 +1529,7 @@ const ACTIONS = {
   },
   toggleRent(el) { const r = state.rent[el.dataset.month]; r[el.dataset.id] = r[el.dataset.id] === 'paid' ? 'pending' : 'paid'; save(); render(); },
   toggleBill(el) { const b = state.bills.find(x => x.bill_id === el.dataset.id); b.status = b.status === 'paid' ? 'open' : 'paid'; save(); render(); },
-  logout() { state.session = { logged: false, role: null, user_id: null, name: '' }; save(); go('login'); },
+  logout() { authApi('/sign-out', {}).catch(() => {}); state.session = { logged: false, role: null, user_id: null, name: '' }; authError = ''; save(); go('login'); },
   resetDemo() { const n = state.session; state = seed(); state.session = n; save(); toast(null, 'נתוני הדמה שוחזרו.', 'איפוס'); render(); },
 };
 /* ---------- Deal celebration: fireworks + applause (no external files) ---------- */
@@ -1574,7 +1609,25 @@ const FORMS = {
       closeModal(); toast(null, 'לא הצלחנו לעבד את הקובץ. נסו תמונת JPG או PNG, או סרטון MP4.', 'שגיאה בעיבוד');
     }
   },
-  login(f, fd) { state.session.logged = true; state.session.name = (fd.get('name') || '').trim(); save(); go('role'); },
+  async login(f, fd) {
+    if (authBusy) return;
+    const email = (fd.get('email') || '').trim(), password = fd.get('pass') || '';
+    // Update the form in place: a full render() would wipe what the user typed.
+    const signup = authMode === 'signup', btn = f.querySelector('button.btn'), msg = f.querySelector('.auth-err'), label = btn.textContent;
+    authBusy = true; authError = ''; msg.textContent = ''; btn.disabled = true; btn.textContent = 'רגע...';
+    try {
+      const data = signup
+        ? await authApi('/sign-up/email', { email, password, name: (fd.get('name') || '').trim() })
+        : await authApi('/sign-in/email', { email, password });
+      const u = (data && data.user) || {};
+      state.session = { logged: true, role: null, user_id: null, name: u.name || email.split('@')[0], authId: u.id || null };
+      authBusy = false; save(); go('role');
+    } catch (err) {
+      authBusy = false; authError = err.message;
+      if (!f.isConnected) return render(); // the tab was switched while waiting
+      msg.textContent = authError; btn.disabled = false; btn.textContent = label;
+    }
+  },
   async expense(f, fd) {
     const amount = parseFloat(fd.get('amount')); if (!(amount > 0)) return;
     addExpense({ amount, category: fd.get('category'), description: fd.get('description').trim(), payer: fd.get('payer'), date: fd.get('date'), receipt: await readFile(fd.get('receipt')) });
@@ -1602,7 +1655,7 @@ const FORMS = {
     save();
     const good = feed().shown.filter(x => x.s.total >= 80).length;
     toast('match', good ? `נמצאו ${good} דירות עם התאמה של 80% ומעלה.` : 'אין כרגע דירות עם התאמה גבוהה. נעדכן כשתתפרסם אחת.', '🔔 התאמת דירה');
-    go('seeker/feed');
+    go(searchPaths().feed);
   },
   chat(f, fd) {
     const text = (fd.get('text') || '').trim(); if (!text) return;
@@ -1613,7 +1666,7 @@ const FORMS = {
       if (r) pushMsg('internal', 'ai', r.content, r.kind === 'proposal' ? { kind: 'proposal', data: r.data, status: 'pending' } : {});
     } else if (ch === 'landlord') {
       toast('messages', `${user(me()).name}: ${text}`, state.session.role === 'landlord' ? '🔔 נשלחה התראה לשוכרים' : '🔔 נשלחה התראה למשכירה');
-    } else if (ch.startsWith('listing:') && state.session.role === 'seeker') {
+    } else if (ch.startsWith('listing:') && isSearching()) {
       const l = state.listings.find(x => 'listing:' + x.listing_id === ch);
       const r = listingAgent(l, text);
       setTimeout(() => { pushMsg(ch, 'ai', r.content, r.handoff ? { kind: 'handoff' } : {}); if (r.handoff) toast('messages', `שאלה ממועמד הועברה אל ${l.publisher_name}`, '🔔 הודעה חדשה למפרסם'); render(); }, 450);
@@ -1642,6 +1695,12 @@ document.addEventListener('keydown', e => {
 });
 
 render();
+// A stored login is only trusted while the Auth service still has a live session cookie.
+// Logins saved by the earlier mock screen have no authId and must sign in again.
+if (state.session.logged) {
+  if (!state.session.authId) ACTIONS.logout();
+  else authApi('/get-session').then(d => { if (!d || !d.user) ACTIONS.logout(); }).catch(() => { /* offline: keep working */ });
+}
 </script>
 <script>
 /* ---------- Accessibility menu: works on every screen, remembered per browser ---------- */
