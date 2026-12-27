@@ -1,13 +1,18 @@
-import { getToken, request } from './api';
+import { getToken, request, type Result } from './api';
+import { demoMedia, demoTour } from './demoTour';
+import { layoutTour, WALK_FRAMES, type TourRoom, type TourStop } from './tourMap';
 
-export interface TourRoom { id: string; name: string; kind: 'photo' | 'pano' | 'walk'; width: number; height: number }
-/** מספר הפריימים שנשמרים מכל סרטון; גובה פריים = height / WALK_FRAMES */
-export const WALK_FRAMES = 24;
+const isDemo = (id: string) => id.startsWith('demo-');
 
-export const loadTour = (listing: string) => request<TourRoom[]>(`/api/tours?listing_id=${listing}`);
+export async function loadTour(listing: string): Promise<Result<TourStop[]>> {
+  if (isDemo(listing)) return { data: demoTour(listing), error: null };
+  const res = await request<TourRoom[]>(`/api/tours?listing_id=${listing}`);
+  return { ...res, data: layoutTour(res.data ?? []) };
+}
 export const deleteRoom = (id: string) => request(`/api/tours/${id}`, { method: 'DELETE' });
 
 export async function roomMedia(id: string): Promise<string> {
+  if (isDemo(id)) return demoMedia(id);
   const res = await fetch(`${(import.meta.env.VITE_API_URL as string).replace(/\/$/, '')}/api/tours/${id}/media`, {
     headers: { Authorization: `Bearer ${getToken()}` },
   });

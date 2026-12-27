@@ -12,6 +12,7 @@ import { requireUser } from './auth.js';
 const TABLES = new Set([
   'profiles', 'apartments', 'apartment_members', 'billing_periods', 'expenses', 'settlements',
   'tasks', 'maintenance_issues', 'rent_payments', 'landlord_bills', 'messages', 'notifications', 'listings', 'search_preferences',
+  'listing_questions',
 ]);
 const RPCS = new Set(['create_apartment', 'join_apartment', 'close_period', 'close_deal']);
 

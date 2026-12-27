@@ -102,6 +102,14 @@ export interface Listing {
   created_at: string;
 }
 
+export interface ListingQuestion {
+  id: string;
+  listing_id: string;
+  question: string;
+  answer: string | null;
+  created_at: string;
+}
+
 export interface Notification {
   id: string;
   type: string;

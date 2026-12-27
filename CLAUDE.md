@@ -2,7 +2,7 @@
 
 Roommates apartment-management app (final-year project). Hebrew RTL UI. Two roles: tenant and landlord. Apartment search (`/search`, table `listings`) is a feature inside both accounts, not a role.
 
-The clickable prototype (`index.html` in the root, demo data, Neon Auth login) is separate from the app and is the reference for features not ported yet: the listing chat agent and the tour map with doorways inside 360° images.
+The clickable prototype (`index.html` in the root, demo data, Neon Auth login) is separate from the app and is where features were first tried out; all of them now exist in the app.
 
 ## Commands
 Two folders, each with its own `package.json`:
@@ -28,7 +28,7 @@ Branches: `main` = stable, `dev` = development. Remote: GitHub `shovalcohen4-wq/
 - Auth: own `auth.users` table, bcrypt + JWT (`backend/src/auth.ts`); a trigger creates `profiles`.
 - Live updates: triggers `pg_notify('changes', {t, a, c})` → `backend/src/live.ts` SSE (`/api/live`), which sends internal tables only to members → `frontend/src/lib/live.ts` `subscribe(table, apartmentId, reload)`.
 - Scheduled jobs (monthly close, task reminders): `node-cron` in `backend/src/index.ts` (Asia/Jerusalem).
-- Virtual tour: table `tour_rooms` (JPEG only, re-encoded in the browser by `frontend/src/lib/tour.ts`), routes in `backend/src/tours.ts`. Closing a deal: RPC `close_deal`; a closed listing is visible only to its publisher. Search preferences live in `search_preferences`, not `profiles`, because roommates and the landlord can read profiles.
+- Virtual tour: table `tour_rooms` (JPEG only, re-encoded in the browser by `frontend/src/lib/tour.ts`), routes in `backend/src/tours.ts`. Map, doorways and room order: `frontend/src/lib/tourMap.ts` (derived from upload order, not stored); sample tours: `demoTour.ts`. Listing agent: rule-based, `frontend/src/lib/listingAgent.ts`, answers only from the listing; other questions go to `listing_questions` (migration 007), where the asker stays anonymous to the publisher (`asker_id` is not selectable, so always name columns). Closing a deal: RPC `close_deal`; a closed listing is visible only to its publisher. Search preferences live in `search_preferences`, not `profiles`, because roommates and the landlord can read profiles.
 - Apartment meter: computed client-side from done tasks (`frontend/src/lib/meter.ts`). Accessibility menu: `src/components/A11yMenu.tsx` toggles `a11y-*` classes on `<html>`; styles in `index.css`.
 - AI agent: `backend/src/agent.ts` (`/api/agent`). Returns an expense *proposal*; the client shows `ExpenseForm` in confirm mode and only then inserts. Without `ANTHROPIC_API_KEY` it returns 503 and `frontend/src/lib/expenseIntent.ts` is the local fallback.
 

@@ -8,7 +8,8 @@ import { DEMO_ENABLED, DEMO_LISTINGS } from '../lib/demoListings';
 import { EMPTY_PREFS, matchScore, passesHard, type SearchPrefs } from '../lib/match';
 import { celebrate } from '../lib/celebrate';
 import Tour from './Tour';
-import type { Listing } from '../lib/types';
+import ListingChat, { QuestionInbox } from './ListingChat';
+import type { Listing, ListingQuestion } from '../lib/types';
 
 const TYPE_LABEL: Record<Listing['publisher_type'], string> = {
   landlord: 'דירה להשכרה',
@@ -24,7 +25,16 @@ export default function Search() {
   const [editingPrefs, setEditingPrefs] = useState(false);
   const [tour, setTour] = useState<Listing | null>(null);
   const [closing, setClosing] = useState<Listing | null>(null);
+  const [questions, setQuestions] = useState<ListingQuestion[]>([]);
+  const [chat, setChat] = useState<Listing | null>(null);
   const [error, setError] = useState('');
+
+  // ה-RLS מחזיר רק שאלות ששאלתי או שנשאלו על מודעות שלי
+  const loadQuestions = useCallback(async () => {
+    const { data } = await db.from('listing_questions').select('id, listing_id, question, answer, created_at').order('created_at');
+    setQuestions((data ?? []) as ListingQuestion[]);
+  }, []);
+  useEffect(() => { loadQuestions(); }, [loadQuestions]);
 
   const load = useCallback(async () => {
     const { data, error } = await db.from('listings').select('*').order('created_at', { ascending: false });
@@ -114,6 +124,8 @@ export default function Search() {
           {l.publisher_id !== uid && l.tour_rooms > 0 && (
             <button className="btn-ghost w-full" onClick={() => setTour(l)}>🏠 סיור וירטואלי · {l.tour_rooms === 1 ? 'חדר אחד' : `${l.tour_rooms} חדרים`}</button>
           )}
+          {l.publisher_id !== uid && <button className="btn-ghost w-full" onClick={() => setChat(l)}>💬 שאלה לסוכן המודעה</button>}
+          {l.publisher_id === uid && <QuestionInbox questions={questions.filter((x) => x.listing_id === l.id)} onAnswered={loadQuestions} />}
           {isDemo ? (
             <span className="chip bg-brand-50 text-brand-700">מודעה לדוגמה</span>
           ) : l.publisher_id === uid ? (
@@ -139,6 +151,7 @@ export default function Search() {
       ))}
 
       {tour && <Tour listing={tour} editable={tour.publisher_id === uid} onClose={() => { setTour(null); load(); }} />}
+      {chat && <ListingChat listing={chat} isDemo={isDemo} questions={questions.filter((x) => x.listing_id === chat.id)} onSent={loadQuestions} onClose={() => setChat(null)} />}
       {closing && <DealForm listing={closing} onClose={() => setClosing(null)} onDone={() => { setClosing(null); load(); }} />}
       {editingPrefs && <PrefsForm initial={prefs} onClose={() => setEditingPrefs(false)} onSaved={(p) => { setPrefs(p); setEditingPrefs(false); }} />}
       {adding && <ListingForm onClose={() => setAdding(false)} onSaved={() => { setAdding(false); load(); }} />}
