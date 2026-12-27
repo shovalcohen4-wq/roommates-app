@@ -10,6 +10,7 @@ import { paymentsRouter } from './payments.js';
 import { receiptsRouter } from './receipts.js';
 import { calendarRouter } from './calendar.js';
 import { listingAiRouter } from './listingAi.js';
+import { mediatorRouter } from './mediator.js';
 import { pushRouter } from './push.js';
 import { metricsRouter } from './metrics.js';
 import { liveHandler } from './live.js';
@@ -31,6 +32,7 @@ export function createApp() {
   app.use('/api/files', filesRouter);
   app.use('/api/tours', toursRouter);
   app.use('/api/agent/listing', listingAiRouter);
+  app.use('/api/agent/mediate', mediatorRouter);
   app.use('/api/agent', agentRouter);
   app.use('/api/push', pushRouter);
   app.use('/api/metrics', metricsRouter);
