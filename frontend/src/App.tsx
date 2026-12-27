@@ -10,6 +10,8 @@ import Layout from './components/Layout';
 import TenantHome from './tenant/Home';
 import Expenses from './tenant/Expenses';
 import Tasks from './tenant/Tasks';
+import Calendar from './tenant/Calendar';
+import Premium from './tenant/Premium';
 import LandlordHome from './landlord/Home';
 import Rent from './landlord/Rent';
 import Bills from './landlord/Bills';
@@ -64,6 +66,8 @@ function AppRoutes() {
         <Route index element={isLandlord ? <LandlordHome /> : <TenantHome />} />
         {!isLandlord && <Route path="expenses" element={<Expenses />} />}
         {!isLandlord && <Route path="tasks" element={<Tasks />} />}
+        {!isLandlord && <Route path="calendar" element={<Calendar />} />}
+        {!isLandlord && <Route path="premium" element={<Premium />} />}
         {isLandlord && <Route path="rent" element={<Rent />} />}
         <Route path="bills" element={<Bills />} />
         <Route path="issues" element={<Issues />} />

@@ -6,6 +6,8 @@ import { useApartment } from '../apartment/ApartmentProvider';
 import { computeBalances } from '../lib/settlement';
 import { ils, ISSUE_STATUS, todayISO } from '../lib/format';
 import type { Expense, Issue, Task } from '../lib/types';
+import { isPremium } from '../lib/premium';
+import FormerDebts from './FormerDebts';
 
 export default function TenantHome() {
   const { profile } = useAuth();
@@ -48,6 +50,8 @@ export default function TenantHome() {
         </div>
       </Link>
 
+      <FormerDebts />
+
       <Link to="/tasks" className="card block">
         <div className="flex justify-between mb-2">
           <span className="font-semibold">המשימות שלי להיום</span>
@@ -78,6 +82,8 @@ export default function TenantHome() {
       <div className="grid grid-cols-2 gap-3">
         <Link to="/chat" className="card text-center">💬<div className="text-sm mt-1">צ׳אט דירתי</div></Link>
         <Link to="/bills" className="card text-center">🧾<div className="text-sm mt-1">חשבונות וחוזה</div></Link>
+        <Link to="/calendar" className="card text-center">📅<div className="text-sm mt-1">יומן הדירה</div></Link>
+        <Link to="/premium" className="card text-center">⭐<div className="text-sm mt-1">{isPremium(apartment) ? 'פרימיום פעיל' : 'שדרוג לפרימיום'}</div></Link>
       </div>
     </>
   );

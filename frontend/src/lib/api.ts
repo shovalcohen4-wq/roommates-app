@@ -2,7 +2,7 @@
 //   const { data, error } = await db.from('tasks').select('*').eq('apartment_id', id).order('due_date')
 // כל ההרשאות נאכפות בשרת ובמסד (RLS) — כאן אין שום לוגיקת אבטחה.
 
-const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
+export const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '');
 export const isConfigured = Boolean(API);
 
 const TOKEN = 'auth-token';

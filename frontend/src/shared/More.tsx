@@ -4,6 +4,9 @@ import { db, uploadFile, openFile } from '../lib/api';
 import { useAuth } from '../auth/AuthProvider';
 import { useApartment } from '../apartment/ApartmentProvider';
 import { errMsg, ils } from '../lib/format';
+import { inviteLink } from '../lib/invite';
+import { isPremium } from '../lib/premium';
+import LeaveModal from '../tenant/LeaveModal';
 
 const NOTIF_TYPES: { key: string; label: string; desc: string }[] = [
   { key: 'messages', label: 'הודעות חדשות', desc: 'התראה מיידית על הודעה נכנסת בצ׳אט' },
@@ -11,6 +14,8 @@ const NOTIF_TYPES: { key: string; label: string; desc: string }[] = [
   { key: 'tasks', label: 'תזכורת משימות', desc: 'בוקר, ושוב בערב אם המשימה לא בוצעה' },
   { key: 'monthly_summary', label: 'סיכום כספי חודשי', desc: 'מאזן הקיזוזים בסוף החודש' },
   { key: 'issues', label: 'עדכוני תקלות', desc: 'דיווח חדש ושינוי סטטוס טיפול' },
+  { key: 'members', label: 'שותפים ומנוי', desc: 'כששותף נכנס או עוזב, וכשהדירה משודרגת' },
+  { key: 'reminders', label: 'תזכורות אוטומטיות (פרימיום)', desc: 'חובות, שכירות, חשבונות ואירועים ביומן' },
   { key: 'apartment_match', label: 'התאמת דירה', desc: 'כשנמצאת דירה שעונה על קריטריוני החיפוש' },
 ];
 
@@ -20,6 +25,7 @@ export default function More() {
   const isLandlord = profile!.role === 'landlord';
   const [rent, setRent] = useState(String(apartment!.rent_amount));
   const [msg, setMsg] = useState('');
+  const [leaving, setLeaving] = useState(false);
 
   async function uploadContract(file: File) {
     try {
@@ -49,10 +55,12 @@ export default function More() {
     setMsg(p === 'granted' ? 'התראות דפדפן הופעלו' : 'ההרשאה נדחתה');
   }
 
-  async function leave() {
-    if (!confirm('לעזוב את הדירה? לא תהיה לך גישה להוצאות ולצ׳אט.')) return;
-    await db.from('apartment_members').delete().eq('apartment_id', apartment!.id).eq('user_id', profile!.id);
-    location.href = '/';
+  async function invite() {
+    const url = inviteLink(apartment!.invite_code);
+    const text = `הוזמנת לדירה ${apartment!.address}. קוד ההזמנה: ${apartment!.invite_code}`;
+    if (navigator.share) return void navigator.share({ title: 'הזמנה לדירה', text, url }).catch(() => {});
+    await navigator.clipboard?.writeText(`${text}\n${url}`);
+    setMsg('ההזמנה הועתקה');
   }
 
   return (
@@ -79,6 +87,7 @@ export default function More() {
             {apartment!.invite_code}
           </button>
         </div>
+        <button className="btn-primary w-full" onClick={invite}>👋 הזמנת {isLandlord ? 'שוכר/ת' : 'שותף/ה חדש/ה'}</button>
         <div className="text-sm">
           <div className="text-slate-500 mb-1">שוכרים</div>
           {members.map((m) => <div key={m.id}>{m.full_name} {m.phone && <span className="text-slate-400" dir="ltr">· {m.phone}</span>}</div>)}
@@ -95,7 +104,7 @@ export default function More() {
             <button className="btn-ghost" onClick={saveRent}>שמירה</button>
           </div>
         ) : (
-          <div className="text-sm"><span className="text-slate-500">שכר דירה: </span>{ils(apartment!.rent_amount)}</div>
+          <div className="text-sm"><span className="text-slate-500">שכר דירה: </span>{ils(apartment!.rent_amount)}{members.length > 1 && ` · ${ils(apartment!.rent_amount / members.length)} לשותף/ה`}</div>
         )}
       </div>
 
@@ -110,6 +119,8 @@ export default function More() {
         </label>
       </div>
 
+      {!isLandlord && <Link to="/premium" className="card block">⭐ {isPremium(apartment) ? 'פרימיום פעיל' : 'חינם או פרימיום'}</Link>}
+      {!isLandlord && <Link to="/calendar" className="card block">📅 יומן הדירה</Link>}
       {!isLandlord && <Link to="/issues" className="card block">🛠️ תקלות ודיווח למשכיר</Link>}
       {!isLandlord && <Link to="/bills" className="card block">🧾 חשבונות ותשלומי שכירות</Link>}
 
@@ -138,9 +149,10 @@ export default function More() {
       </div>
 
       <div className="flex gap-2">
-        {!isLandlord && <button className="btn-danger flex-1" onClick={leave}>עזיבת הדירה</button>}
+        {!isLandlord && <button className="btn-danger flex-1" onClick={() => setLeaving(true)}>עזיבת הדירה</button>}
         <button className="btn-ghost flex-1" onClick={signOut}>התנתקות</button>
       </div>
+      {leaving && <LeaveModal onClose={() => setLeaving(false)} />}
     </>
   );
 }
