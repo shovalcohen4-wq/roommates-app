@@ -23,7 +23,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
   try {
     const res = await fetch(`${API}${path}`, { ...init, headers });
     const body = res.headers.get('content-type')?.includes('json') ? await res.json() : null;
-    if (res.status === 401 && t && !path.startsWith('/api/auth/')) setToken(null);
+    if (res.status === 401 && t && (path === '/api/auth/me' || !path.startsWith('/api/auth/'))) setToken(null);
     if (!res.ok) return { data: null as T, error: { message: body?.error ?? 'אירעה שגיאה', status: res.status } };
     return { data: (body?.data ?? body) as T, error: null, count: body?.count };
   } catch {

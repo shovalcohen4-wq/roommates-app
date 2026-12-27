@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router-dom';
 import { db } from '../lib/api';
 import { subscribe } from '../lib/live';
+import { pushActive } from '../lib/push';
 import { useAuth } from '../auth/AuthProvider';
 import { useApartment } from '../apartment/ApartmentProvider';
 import type { Notification } from '../lib/types';
@@ -23,11 +24,17 @@ const LANDLORD_NAV = [
   { to: '/more', label: 'עוד', icon: '☰' },
 ];
 
+const SEEKER_NAV = [
+  { to: '/', label: 'חיפוש', icon: '🔎' },
+  { to: '/notifications', label: 'התראות', icon: '🔔' },
+  { to: '/more', label: 'עוד', icon: '☰' },
+];
+
 export default function Layout() {
   const { profile } = useAuth();
   const { apartment } = useApartment();
   const [unread, setUnread] = useState(0);
-  const nav = profile?.role === 'landlord' ? LANDLORD_NAV : TENANT_NAV;
+  const nav = profile?.role === 'landlord' ? LANDLORD_NAV : profile?.role === 'seeker' ? SEEKER_NAV : TENANT_NAV;
 
   useEffect(() => {
     if (!profile) return;
@@ -41,6 +48,7 @@ export default function Layout() {
     const off = subscribe('notifications', null, async () => {
       load();
       if (!('Notification' in window) || window.Notification.permission !== 'granted' || !document.hidden) return;
+      if (await pushActive()) return; // ה-service worker כבר מציג אותה
       const { data } = await db.from('notifications').select('*').eq('user_id', profile.id)
         .is('read_at', null).order('created_at', { ascending: false }).limit(1);
       const n = (data ?? [])[0] as Notification | undefined;
@@ -56,8 +64,8 @@ export default function Layout() {
     <div className="min-h-screen pb-20 max-w-2xl mx-auto">
       <header className="sticky top-0 z-10 bg-slate-50/90 backdrop-blur px-4 py-3 flex items-center justify-between">
         <div>
-          <div className="text-xs text-slate-400">{profile?.role === 'landlord' ? 'משכיר/ה' : 'הדירה שלי'}</div>
-          <div className="font-semibold">{apartment?.address}</div>
+          <div className="text-xs text-slate-400">{profile?.role === 'landlord' ? 'משכיר/ה' : profile?.role === 'seeker' ? 'מחפש/ת דירה' : 'הדירה שלי'}</div>
+          <div className="font-semibold">{profile?.role === 'seeker' ? profile.full_name : apartment?.address}</div>
         </div>
         <Link to="/notifications" className="relative text-2xl" aria-label="התראות">
           🔔

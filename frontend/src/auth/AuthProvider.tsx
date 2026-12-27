@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authApi, getToken, setToken } from '../lib/api';
 import { disconnect } from '../lib/live';
+import { disablePush, dropLocalPush, syncPush } from '../lib/push';
 import type { Profile } from '../lib/types';
 
 interface AuthCtx {
@@ -36,11 +37,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const has = Boolean(getToken());
       setSession(has);
       if (has) loadProfile();
-      else { setProfile(null); disconnect(); }
+      else { setProfile(null); disconnect(); dropLocalPush().catch(() => {}); }
     };
     window.addEventListener('auth-changed', onChange);
     return () => window.removeEventListener('auth-changed', onChange);
   }, [loadProfile]);
+
+  const uid = profile?.id;
+  useEffect(() => { if (uid) syncPush(uid).catch(() => {}); }, [uid]);
 
   const value: AuthCtx = {
     session,
@@ -48,6 +52,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     refreshProfile: loadProfile,
     signOut: async () => {
+      await Promise.race([disablePush().catch(() => {}), new Promise((ok) => setTimeout(ok, 2000))]);
       setToken(null);
       try { localStorage.removeItem('current-apartment'); } catch { /* ignore */ }
     },
