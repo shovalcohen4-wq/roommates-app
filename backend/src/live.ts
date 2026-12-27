@@ -2,6 +2,7 @@ import type { Request, Response } from 'express';
 import { Client } from './driver.js';
 import { bearer, userFromToken } from './auth.js';
 import { withUser } from './db.js';
+import { pushTo } from './push.js';
 
 /**
  * עדכונים בזמן אמת (Server-Sent Events).
@@ -50,7 +51,11 @@ export function startListener() {
     client.on('error', () => {});
     client.on('end', () => setTimeout(connect, 3000));
     client.on('notification', (n) => {
-      try { route(JSON.parse(n.payload ?? '{}')); } catch { /* ignore */ }
+      try {
+        const ev = JSON.parse(n.payload ?? '{}');
+        route(ev);
+        if (ev.t === 'notifications' && ev.u) pushTo(ev.u).catch((e) => console.error('push failed', (e as Error).message));
+      } catch { /* ignore */ }
     });
     try {
       await client.connect();
@@ -63,7 +68,7 @@ export function startListener() {
 }
 
 export async function liveHandler(req: Request, res: Response) {
-  const userId = userFromToken(bearer(req));
+  const userId = await userFromToken(bearer(req));
   if (!userId) return res.status(401).end();
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',

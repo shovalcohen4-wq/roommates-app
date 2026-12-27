@@ -1,4 +1,4 @@
-export type Role = 'tenant' | 'landlord';
+export type Role = 'tenant' | 'landlord' | 'seeker';
 
 export interface Profile {
   id: string;
@@ -102,6 +102,8 @@ export interface Listing {
   closed_name: string | null;
   closed_start: string | null;
   tour_rooms: number;
+  /** מודעה שהמפרסם שילם על הקפצתה */
+  is_premium?: boolean;
   created_at: string;
 }
 

@@ -7,6 +7,7 @@ import { errMsg } from '../lib/format';
 const ROLES: { role: Role; icon: string; title: string; desc: string }[] = [
   { role: 'tenant', icon: '🧑‍🤝‍🧑', title: 'שוכר/ת', desc: 'ניהול הוצאות וקיזוזים, תורנויות, צ׳אט דירתי, דיווח תקלות וחיפוש דירה' },
   { role: 'landlord', icon: '🔑', title: 'משכיר/ה', desc: 'מעקב גביית שכירות, חוזה, ניהול תקלות וחשבונות' },
+  { role: 'seeker', icon: '🔎', title: 'מחפש/ת דירה', desc: 'דירות ושותפים עם ציון התאמה, סיור וירטואלי והתראה כשמתפרסמת דירה מתאימה' },
 ];
 
 export default function RoleSelect() {

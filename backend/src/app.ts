@@ -9,6 +9,9 @@ import { agentRouter } from './agent.js';
 import { paymentsRouter } from './payments.js';
 import { receiptsRouter } from './receipts.js';
 import { calendarRouter } from './calendar.js';
+import { listingAiRouter } from './listingAi.js';
+import { pushRouter } from './push.js';
+import { metricsRouter } from './metrics.js';
 import { liveHandler } from './live.js';
 
 export function createApp() {
@@ -27,7 +30,10 @@ export function createApp() {
   app.use('/api/db', dataRouter);
   app.use('/api/files', filesRouter);
   app.use('/api/tours', toursRouter);
+  app.use('/api/agent/listing', listingAiRouter);
   app.use('/api/agent', agentRouter);
+  app.use('/api/push', pushRouter);
+  app.use('/api/metrics', metricsRouter);
   app.use('/api/payments', paymentsRouter);
   app.use('/api/receipts', receiptsRouter);
   app.use('/api/calendar', calendarRouter);

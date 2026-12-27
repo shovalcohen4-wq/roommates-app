@@ -8,10 +8,11 @@ import { clearInvite, pendingInvite } from '../lib/invite';
 import FormerDebts from '../tenant/FormerDebts';
 
 export default function ApartmentSetup({ embedded = false }: { embedded?: boolean }) {
-  const { profile, signOut } = useAuth();
+  const { profile, signOut, refreshProfile } = useAuth();
   const { reload, select } = useApartment();
   const nav = useNavigate();
   const isLandlord = profile?.role === 'landlord';
+  const isSeeker = profile?.role === 'seeker';
   const [mode, setMode] = useState<'join' | 'create'>(isLandlord && !pendingInvite() ? 'create' : 'join');
   const [address, setAddress] = useState('');
   const [rent, setRent] = useState('');
@@ -23,13 +24,19 @@ export default function ApartmentSetup({ embedded = false }: { embedded?: boolea
     e.preventDefault();
     setBusy(true);
     setError('');
+    // מי שחיפש/ה ומצא/ה דירה הופך/ת לשוכר/ת. אם ההצטרפות נכשלת, חוזרים לתפקיד הקודם
+    const setRole = (role: string) => db.from('profiles').update({ role }).eq('id', profile!.id);
+    if (isSeeker) await setRole('tenant');
     const res =
       mode === 'create'
         ? await db.rpc('create_apartment', { p_address: address, p_rent: Number(rent) || 0 })
         : await db.rpc('join_apartment', { p_code: code });
-    if (res.error) setError(errMsg(res.error));
-    else {
+    if (res.error) {
+      setError(errMsg(res.error));
+      if (isSeeker) await setRole('seeker');
+    } else {
       clearInvite();
+      if (isSeeker) await refreshProfile();
       select(res.data as string);
       await reload();
       nav('/');
@@ -71,7 +78,7 @@ export default function ApartmentSetup({ embedded = false }: { embedded?: boolea
         <button className="btn-primary w-full" disabled={busy}>{mode === 'create' ? 'יצירת דירה' : 'הצטרפות'}</button>
       </form>
       {!embedded && !isLandlord && <div className="mt-4"><FormerDebts /></div>}
-      {!embedded && <Link to="/search" className="card block text-center mt-4">🔎 {isLandlord ? 'לוח הדירות' : 'עדיין אין דירה? חיפוש דירה'}</Link>}
+      {!embedded && <Link to={isSeeker ? '/' : '/search'} className="card block text-center mt-4">🔎 {isLandlord ? 'לוח הדירות' : isSeeker ? 'חזרה לחיפוש' : 'עדיין אין דירה? חיפוש דירה'}</Link>}
       {!embedded && <button className="text-sm text-slate-400 mt-8" onClick={signOut}>התנתקות</button>}
     </div>
   );

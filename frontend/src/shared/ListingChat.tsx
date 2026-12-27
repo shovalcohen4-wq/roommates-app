@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import Modal from '../components/Modal';
-import { db } from '../lib/api';
+import { db, request } from '../lib/api';
 import { errMsg } from '../lib/format';
 import { answerFromListing, SUGGESTED } from '../lib/listingAgent';
 import type { Listing, ListingQuestion } from '../lib/types';
@@ -18,14 +18,22 @@ export default function ListingChat({ listing, isDemo, questions, onSent, onClos
   // אחרי כל הודעה גוללים כך שהתשובה ושדה השאלה נראים
   useEffect(() => { if (msgs.length > 1) form.current?.scrollIntoView({ block: 'end' }); }, [msgs]);
 
-  function ask(q: string) {
-    if (!q.trim()) return;
-    const answer = answerFromListing(listing, q);
+  async function ask(q: string) {
+    if (!q.trim() || busy) return;
+    setMsgs((m) => [...m, { mine: true, text: q.trim() }]);
+    setText('');
+    let answer = answerFromListing(listing, q);
+    // מה שהכללים הקבועים לא יודעים עובר לסוכן ה-AI, אם הופעל בשרת. גם הוא עונה רק לפי המודעה
+    if (!answer && !isDemo) {
+      setBusy(true);
+      const r = await request<{ answer: string | null }>('/api/agent/listing/question', { method: 'POST', body: JSON.stringify({ listing_id: listing.id, question: q.trim() }) });
+      setBusy(false);
+      answer = r.data?.answer ?? null;
+    }
     const reply: Msg = answer ? { mine: false, text: answer }
       : isDemo ? { mine: false, text: 'המידע הזה לא מופיע במודעה. במודעה אמיתית היה אפשר להעביר את השאלה למפרסם.' }
       : { mine: false, text: 'המידע הזה לא מופיע במודעה. להעביר את השאלה למפרסם?', forward: q.trim() };
-    setMsgs((m) => [...m, { mine: true, text: q.trim() }, reply]);
-    setText('');
+    setMsgs((m) => [...m, reply]);
   }
 
   async function forward(i: number, question: string) {
@@ -64,13 +72,14 @@ export default function ListingChat({ listing, isDemo, questions, onSent, onClos
               </div>
             </div>
           ))}
+          {busy && <p className="text-sm text-slate-500">רגע…</p>}
         </div>
         <div className="flex flex-wrap gap-1">
           {SUGGESTED.map((s) => <button key={s} className="chip bg-slate-100" onClick={() => ask(s)}>{s}</button>)}
         </div>
         <form ref={form} onSubmit={submit} className="flex gap-2">
           <input className="input flex-1" maxLength={500} value={text} onChange={(e) => setText(e.target.value)} placeholder="שאלה על הדירה…" aria-label="שאלה על הדירה" />
-          <button className="btn-primary">שליחה</button>
+          <button className="btn-primary" disabled={busy}>שליחה</button>
         </form>
       </div>
     </Modal>
